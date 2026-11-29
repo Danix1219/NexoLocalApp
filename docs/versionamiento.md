@@ -26,6 +26,8 @@ Requisito 11 del profesor: la matriz existe antes del desarrollo y se aplica en 
 | 0.3.0 | 300 | release/0.3.0 | 049–052 (IA generativa y ML, push, SQLite y sincronización, privacidad y producción) | Lo anterior + `/v1/assist/draft`, `/v1/identity/devices` | 3.29 / 3.7 | Interna → producción | Preparada; pendiente de primera ejecución del pipeline |
 | 0.3.1 | 301 | release/0.3.1 | 049-052 (sin cambio funcional) | Igual que 0.3.0 | 3.29 / 3.7 | Interna | Primera version publicada por el pipeline; minSdk 24 y simbolos nativos |
 | 0.4.0 | 400 | release/0.4.0 | Consumo real de pedidos, opiniones, mensajes, guardados, contacto/reportes y notificaciones | API 0.4.0: `/v1/engagement` grupos 08-13 | 3.29 / 3.7 | Interna | Candidata; pendiente de API 0.4.0 en producción y prueba en dispositivo |
+| 0.5.0 | 500 | release/0.5.0 | Buscador por intención (ML.NET + IA), ML de categoría por foto, asistente real, suite en dispositivo físico | API 0.4.1: lo anterior + `interpreted` en búsqueda, chat en vivo `/hubs/chat` | 3.38 / 3.10 | Interna → producción | Publicada en prueba cerrada (sin fuentes: se reemplaza por 0.5.1) |
+| 0.5.1 | 501 | release/0.5.1 | Corrección: el asistente redacta con el servicio elegido; AAB con fuentes e iconos | Igual que 0.5.0 | 3.38 / 3.10 | Interna → producción | Candidata |
 
 Al publicar, actualizar la columna Estado con la fecha y el enlace a la ejecución de GitHub Actions; no marcar como publicada sin esa evidencia.
 
@@ -37,3 +39,4 @@ Al publicar, actualizar la columna Estado con la fecha y el enlace a la ejecuci�
 | 0.3.1 | Identidad (login, refresh, logout) en producción | El resto de grupos usa datos de ejemplo con aviso visible (spec 045); el asistente de IA informa que no está disponible y la persona escribe a mano (spec 049) |
 | 0.4.0 | API 0.4.0 en producción (grupos 01-14) | Pedidos, opiniones, mensajes, guardados, contacto y notificaciones muestran el error real (ya no usan datos de ejemplo); solo el asistente sigue con datos de ejemplo (spec 049) |
 | 0.5.0 | API 0.4.1 en producción con asistente (`gpt-4.1-mini`) y buscador por intención | Chat en vivo, asistente real, categoría deducida del texto en la búsqueda y sugerencia de categoría por foto (ML Kit); suite de dispositivo físico |
+| 0.5.1 | API 0.5.0 en producción | Igual que 0.5.0, con el asistente disponible sin texto previo |
