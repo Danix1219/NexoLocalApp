@@ -259,7 +259,11 @@ class _RequestComposerState extends ConsumerState<_RequestComposer> {
   CategoryGuess? _guess;
 
   Future<void> _assist() async {
-    final r = await showAssistSheet(context, kind: 'request', category: _cat!, userText: _text.text);
+    // Sin texto suficiente, el asistente redacta con lo ya elegido (servicio y urgencia); sin zona ni datos personales.
+    final typed = _text.text.trim();
+    final when = _urgs.firstWhere((u) => u.$1 == _urg).$2.toLowerCase();
+    final seed = typed.length >= 10 ? typed : 'Necesito ${catInfo(_cat!).name}. Lo necesito $when. $typed'.trim();
+    final r = await showAssistSheet(context, kind: 'request', category: _cat!, userText: seed);
     if (r != null && mounted) {
       setState(() => _text.text = r);
     }
@@ -429,7 +433,7 @@ class _RequestComposerState extends ConsumerState<_RequestComposer> {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: AssistButton(enabled: _cat != null && _text.text.trim().length >= 10, onTap: _assist),
+              child: AssistButton(enabled: _cat != null, onTap: _assist),
             ),
           ],
           rows: [
