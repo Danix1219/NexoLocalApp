@@ -26,6 +26,7 @@ Requisito 11 del profesor: la matriz existe antes del desarrollo y se aplica en 
 | 0.3.0 | 300 | release/0.3.0 | 049–052 (IA generativa y ML, push, SQLite y sincronización, privacidad y producción) | Lo anterior + `/v1/assist/draft`, `/v1/identity/devices` | 3.29 / 3.7 | Interna → producción | Preparada; pendiente de primera ejecución del pipeline |
 | 0.3.1 | 301 | release/0.3.1 | 049-052 (sin cambio funcional) | Igual que 0.3.0 | 3.29 / 3.7 | Interna | Primera version publicada por el pipeline; minSdk 24 y simbolos nativos |
 | 0.4.0 | 400 | release/0.4.0 | Consumo real de pedidos, opiniones, mensajes, guardados, contacto/reportes y notificaciones | API 0.4.0: `/v1/engagement` grupos 08-13 | 3.29 / 3.7 | Interna | Candidata; pendiente de API 0.4.0 en producción y prueba en dispositivo |
+| 0.5.0 | 500 | release/0.5.0 | Buscador por intención (ML.NET + IA), ML de categoría por foto, asistente real, suite en dispositivo físico | API 0.4.1: lo anterior + `interpreted` en búsqueda, chat en vivo `/hubs/chat` | 3.38 / 3.10 | Interna → producción | Candidata |
 
 Al publicar, actualizar la columna Estado con la fecha y el enlace a la ejecución de GitHub Actions; no marcar como publicada sin esa evidencia.
 
