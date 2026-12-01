@@ -376,6 +376,7 @@ Future<void> showZoneSheet(BuildContext context, WidgetRef ref, ProviderProfile 
       radiusKm: p.radiusKm == 0 ? 5 : p.radiusKm,
       showRadius: !shop,
       button: 'Guardar zona',
+      publicPoint: shop || p.attention == 'both',
     ),
   );
   if (r == null) return;
