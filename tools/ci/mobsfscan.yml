@@ -1,0 +1,7 @@
+---
+# Analisis estatico movil (reglas de MobSF) sobre lo que llega a la version publicada.
+# Cada exclusion lleva su motivo; una regla nueva con severidad ERROR bloquea el pipeline.
+ignore-rules:
+  # La regla no ve el targetSdk porque se declara en Gradle (36), no en el manifiesto fuente.
+  # La actividad ademas usa taskAffinity vacia contra el secuestro de tareas.
+  - android_task_hijacking2

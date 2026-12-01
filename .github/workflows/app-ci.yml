@@ -1124,6 +1124,21 @@ jobs:
           persist-credentials: false
       - name: Revisar permisos, respaldo y tráfico en claro
         run: python3 tools/ci/revisar_android.py src/mobile/nexo_app
+  seguridad-movil:
+    name: "Seguridad · análisis móvil (mobsfscan)"
+    needs: [pipeline]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: mobsfscan 1.2.0 sobre lo que se publica
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mobsf"
+          "$RUNNER_TEMP/mobsf/bin/pip" install --quiet mobsfscan==1.2.0
+          "$RUNNER_TEMP/mobsf/bin/mobsfscan" --config tools/ci/mobsfscan.yml src/mobile/nexo_app/android/app/src/main
   seguridad-workflows:
     name: "Seguridad · workflows (actionlint y permisos)"
     needs: [pipeline]
@@ -1188,7 +1203,7 @@ jobs:
         run: python3 tools/ci/cobertura.py cobertura --min ${{ vars.MIN_COVERAGE || '45' }} | tee -a "$GITHUB_STEP_SUMMARY"
   apk:
     name: "Construir · APK de prueba"
-    needs: [cobertura, version, seguridad-secretos, seguridad-dependencias, seguridad-manifest, seguridad-workflows]
+    needs: [cobertura, version, seguridad-secretos, seguridad-dependencias, seguridad-manifest, seguridad-movil, seguridad-workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -1226,7 +1241,7 @@ jobs:
           retention-days: 14
   ci-verde:
     name: "CI · todo verde"
-    needs: [pipeline, preparar, formato, analisis, version, unidad-almacen-local, unidad-api-modes, unidad-asistente-y-dispositivos-fake, unidad-auth-parsing, unidad-diseno-maqueta, unidad-fake-account, unidad-fake-discovery, unidad-fake-messages, unidad-fake-orders, unidad-fake-requests, unidad-filters, unidad-ml-categoria, unidad-models, unidad-publish-rules, unidad-push-mensajes, unidad-token-storage-isolation, unidad-validation, integracion-cache-sin-conexion, integracion-http-asistente-dispositivos, integracion-http-cuenta, integracion-http-descubrimiento, integracion-http-guardados-contacto, integracion-http-imagenes, integracion-http-mensajes, integracion-http-pedidos, integracion-http-perfil, integracion-http-solicitudes-interes, integracion-push-controlador, integracion-resiliencia, integracion-sesion, integracion-sincronizacion, seguridad-cabeceras-y-subidas, seguridad-cache-local-seguro, seguridad-enlaces-profundos, seguridad-ia-sin-datos-personales, seguridad-privacidad, seguridad-push-seguro, seguridad-registros-sin-datos-sensibles, seguridad-secretos-en-codigo, seguridad-transporte, seguridad-secretos, seguridad-dependencias, seguridad-manifest, seguridad-workflows, seguridad-revision-dependencias, cobertura, apk]
+    needs: [pipeline, preparar, formato, analisis, version, unidad-almacen-local, unidad-api-modes, unidad-asistente-y-dispositivos-fake, unidad-auth-parsing, unidad-diseno-maqueta, unidad-fake-account, unidad-fake-discovery, unidad-fake-messages, unidad-fake-orders, unidad-fake-requests, unidad-filters, unidad-ml-categoria, unidad-models, unidad-publish-rules, unidad-push-mensajes, unidad-token-storage-isolation, unidad-validation, integracion-cache-sin-conexion, integracion-http-asistente-dispositivos, integracion-http-cuenta, integracion-http-descubrimiento, integracion-http-guardados-contacto, integracion-http-imagenes, integracion-http-mensajes, integracion-http-pedidos, integracion-http-perfil, integracion-http-solicitudes-interes, integracion-push-controlador, integracion-resiliencia, integracion-sesion, integracion-sincronizacion, seguridad-cabeceras-y-subidas, seguridad-cache-local-seguro, seguridad-enlaces-profundos, seguridad-ia-sin-datos-personales, seguridad-privacidad, seguridad-push-seguro, seguridad-registros-sin-datos-sensibles, seguridad-secretos-en-codigo, seguridad-transporte, seguridad-secretos, seguridad-dependencias, seguridad-manifest, seguridad-movil, seguridad-workflows, seguridad-revision-dependencias, cobertura, apk]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

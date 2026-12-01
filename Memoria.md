@@ -338,3 +338,7 @@ A evitar: `showNexoToast` para errores dentro de una hoja; `ref` o `Navigator` c
 Estado: parches en rama (NEX-85), sin integrar. Informe en `docs/auditoria-evaluacion-v1.md`.
 Verificación: 370 pruebas aprobadas; cobertura de la capa lógica 81.5 %.
 A evitar: mantener dos copias publicadas de los avisos legales.
+
+## 2026-12-01 · Análisis estático móvil en el pipeline
+Estado: en rama (NEX-86), sin integrar. `mobsfscan` sobre `android/app/src/main`; exclusiones con motivo en `tools/ci/mobsfscan.yml`.
+A evitar: agregar un trabajo al generador sin incluirlo en `sec_tools` (quedaría fuera de `CI · todo verde`).
