@@ -18,6 +18,7 @@ import '../../core/widgets/ui.dart';
 import '../../core/widgets/nexo_navigation.dart';
 import '../../data/api_provider.dart';
 import '../../data/models.dart';
+import 'order_history.dart';
 import '../common/actions.dart';
 import '../location/location_picker_page.dart';
 import '../provider/provider_page.dart' show openDirections;
@@ -270,22 +271,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
           Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _actions(o, client)),
           if (o.timeline.isNotEmpty) ...[
             const Sect('Historial'),
-            for (final t in o.timeline)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 16, 4),
-                child: Row(
-                  children: [
-                    const NexoIcon('check', size: 15, color: NexoColors.brand),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        t.text.isEmpty ? t.type : t.text,
-                        style: NexoText.body(13.5, color: NexoColors.muted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            OrderHistory(events: o.timeline, role: o.role, other: o.counterpart.displayName),
           ],
         ],
       ),
@@ -396,7 +382,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
       await Clipboard.setData(ClipboardData(text: r.displayPhone));
       showNexoToast('Número copiado: ${r.displayPhone}');
     } catch (e) {
-      showNexoToast(apiErrorMessage(e));
+      showNexoToast(phoneErrorMessage(e, o.counterpart.displayName));
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:nexo_app/features/orders/order_history.dart';
 import 'package:nexo_app/features/shell/guest_tour.dart';
 import 'package:nexo_app/features/common/publication_actions_ui.dart';
 import 'package:nexo_app/features/messages/voice_composer.dart';
@@ -2309,6 +2310,69 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('si el número no se comparte, la hoja lo explica y no se queda cargando', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final adapter = MockAdapter();
+    adapter.on('POST', '/v1/engagement/contacts/phone', problem('contact.phone_not_available', 403), status: 403);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(VisualSession.new),
+          apiProvider.overrideWithValue(HttpNexoApi(testDio(adapter))),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => showContactSheet(context, ref, const ProviderMini(id: 'p', name: 'Don Beto')),
+                child: const Text('Contactar'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Contactar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver número'));
+    await tester.pumpAndSettle();
+    // El aviso va dentro de la hoja y ya no se ofrece volver a pedirlo.
+    expect(find.text('Don Beto no comparte su número. Escríbele por el chat.'), findsOneWidget);
+    expect(find.text('Ver número'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Iniciar chat'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el historial del pedido se cuenta en español y desde quien lo lee', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderHistory(
+            role: 'client',
+            other: 'Nexo Local',
+            events: [
+              TimelineEvent('created', 'client', '', DateTime(2026, 11, 30, 21, 5)),
+              const TimelineEvent('accepted', 'provider', ''),
+              const TimelineEvent('algoNuevo', 'provider', ''),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Hiciste el pedido'), findsOneWidget);
+    expect(find.text('Nexo Local aceptó el pedido'), findsOneWidget);
+    expect(find.text('El pedido se actualizó'), findsOneWidget);
+    for (final raw in ['created', 'accepted', 'algoNuevo']) {
+      expect(find.text(raw), findsNothing);
+    }
+    expect(orderStepTime(DateTime(2026, 11, 30, 21, 5), now: DateTime(2026, 11, 30, 22)), 'Hoy, 9:05 p. m.');
+    expect(orderStepTime(DateTime(2026, 11, 29, 0, 7), now: DateTime(2026, 11, 30)), 'Ayer, 12:07 a. m.');
+    expect(orderStepTime(DateTime(2025, 3, 2, 12), now: DateTime(2026, 11, 30)), '2 mar 2025, 12:00 p. m.');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('precios marca el error junto al campo y no descarta filas sin avisar', (tester) async {
     final adapter = await openSheet(
