@@ -235,6 +235,20 @@ def build():
     y(f"  run: python3 tools/ci/revisar_android.py {APP}", 3)
     checks.append("Seguridad · AndroidManifest y build")
 
+    job(y, "seguridad-movil", "Seguridad · análisis móvil (mobsfscan)", needs=["pipeline"], timeout=10)
+    y("steps:", 2)
+    y("- name: Descargar el código", 3)
+    y(f"  uses: {SHA['checkout']}", 3)
+    y("  with:", 3)
+    y("    persist-credentials: false", 3)
+    y("- name: mobsfscan 1.2.0 sobre lo que se publica", 3)
+    y("  run: |", 3)
+    y('    python3 -m venv "$RUNNER_TEMP/mobsf"', 3)
+    y('    "$RUNNER_TEMP/mobsf/bin/pip" install --quiet mobsfscan==1.2.0', 3)
+    # Sale con error ante un hallazgo ERROR; los avisos informativos quedan en el registro.
+    y(f'    "$RUNNER_TEMP/mobsf/bin/mobsfscan" --config tools/ci/mobsfscan.yml {APP}/android/app/src/main', 3)
+    checks.append("Seguridad · análisis móvil (mobsfscan)")
+
     job(y, "seguridad-workflows", "Seguridad · workflows (actionlint y permisos)", needs=["pipeline"], timeout=10)
     y("steps:", 2)
     y("- name: Descargar el código", 3)
@@ -271,7 +285,7 @@ def build():
     y("  run: python3 tools/ci/versionamiento.py", 3)
     checks.append("Versión · matriz y SemVer")
 
-    sec_tools = ["seguridad-secretos", "seguridad-dependencias", "seguridad-manifest", "seguridad-workflows",
+    sec_tools = ["seguridad-secretos", "seguridad-dependencias", "seguridad-manifest", "seguridad-movil", "seguridad-workflows",
                  "seguridad-revision-dependencias"]
 
     # 5 · Cobertura combinada
