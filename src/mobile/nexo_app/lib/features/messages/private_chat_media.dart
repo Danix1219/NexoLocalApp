@@ -1,7 +1,8 @@
 import 'chat_backdrop.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,72 @@ Future<void> playPrivateAudio(Uint8List bytes, {String id = 'preview'}) =>
 String voiceTime(int milliseconds) {
   final seconds = milliseconds ~/ 1000;
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// Ancho al que se decodifica la foto dentro de la conversación.
+const _thumbWidth = 780;
+
+/// Foto privada identificada por su adjunto: la imagen ya decodificada sigue en la memoria de
+/// Flutter al salir y volver al chat. Nada se escribe en disco.
+@immutable
+class PrivatePhoto extends ImageProvider<PrivatePhoto> {
+  const PrivatePhoto(this.id, this.bytes);
+  final String id;
+  final Uint8List bytes;
+
+  static ImageProvider thumb(String id, Uint8List bytes) => ResizeImage(PrivatePhoto(id, bytes), width: _thumbWidth);
+
+  /// Todo lo decodificado en esta sesión, también lo que pidió directamente la pantalla.
+  static final _decoded = <String>{};
+
+  /// Cambio o cierre de sesión: no queda ninguna foto privada en memoria.
+  static void forgetAll() {
+    for (final id in _decoded.toList()) {
+      forget(id);
+    }
+  }
+
+  /// La quita de memoria (mensaje eliminado o cierre de sesión).
+  static void forget(String id) {
+    _decoded.remove(id);
+    unawaited(thumb(id, Uint8List(0)).evict().catchError((Object _) => false));
+  }
+
+  /// La decodifica antes de que se vea.
+  static void warm(String id, Uint8List bytes) {
+    final stream = thumb(id, bytes).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((image, _) {
+      image.dispose();
+      stream.removeListener(listener);
+    }, onError: (_, __) => stream.removeListener(listener));
+    stream.addListener(listener);
+  }
+
+  @override
+  Future<PrivatePhoto> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(PrivatePhoto key, ImageDecoderCallback decode) {
+    // Se copia ya: quien pidió la imagen puede borrar sus bytes en cualquier momento.
+    final copy = Uint8List.fromList(bytes);
+    _decoded.add(key.id);
+    return MultiFrameImageStreamCompleter(codec: _decode(copy, decode), scale: 1, debugLabel: 'foto privada');
+  }
+
+  static Future<ui.Codec> _decode(Uint8List copy, ImageDecoderCallback decode) async {
+    try {
+      return await decode(await ui.ImmutableBuffer.fromUint8List(copy));
+    } finally {
+      copy.fillRange(0, copy.length, 0);
+    }
+  }
+
+  @override
+  bool operator ==(Object other) => other is PrivatePhoto && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// Decrypted attachment bytes live only in account-scoped memory.
@@ -195,9 +262,8 @@ class _PrivateChatMediaState extends ConsumerState<PrivateChatMedia> {
             child: _bytes != null
                 ? ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 120, maxHeight: 320),
-                    child: Image.memory(
-                      _bytes!,
-                      cacheWidth: 780,
+                    child: Image(
+                      image: PrivatePhoto.thumb(_id, _bytes!),
                       width: 260,
                       fit: BoxFit.cover,
                       gaplessPlayback: true,

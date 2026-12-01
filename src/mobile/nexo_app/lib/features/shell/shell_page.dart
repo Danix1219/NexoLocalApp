@@ -18,6 +18,7 @@ import '../../core/widgets/nexo_sheet.dart';
 import '../../core/widgets/toast.dart';
 import '../../data/api_provider.dart';
 import '../../data/models.dart';
+import '../messages/chat_experience.dart';
 import '../push/push_controller.dart';
 import 'guest_tour.dart';
 
@@ -101,6 +102,18 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final unread = session.recoveryOnly ? 0 : ref.watch(inboxProvider(role)).asData?.value.$2 ?? 0;
     final demo = ref.watch(demoGroupsProvider);
     final sync = ref.watch(syncProvider);
+
+    // Las conversaciones recientes quedan listas antes de abrirlas.
+    if (session.isSignedIn) {
+      ref.listen(inboxProvider(role), (_, next) {
+        final rows = next.asData?.value.$1;
+        if (rows == null) return;
+        ref.read(chatExperienceProvider).warm([
+          for (final c in rows.where((c) => !c.blocked))
+            (id: c.id, signature: '${c.unread}|${c.lastPreview}|${c.activeOrder?.status}'),
+        ]);
+      });
+    }
 
     // Eventos simulados del "servidor" (modo de prueba): refrescar y avisar.
     ref.listen<ServerEvent>(serverEventsProvider, (_, e) {

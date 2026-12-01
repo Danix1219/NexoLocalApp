@@ -41,8 +41,61 @@ class CachedHistoryVault implements ChatVault {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class CountingVault implements ChatVault {
+  final state = <String, String>{};
+  int transactions = 0;
+  @override
+  Future<T> transaction<T>(Future<T> Function(Map<String, String>) operation) {
+    transactions++;
+    return operation(state);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('el historial cifrado se abre con una sola lectura y sin aceptar sobres alterados', () async {
+    final vault = CountingVault();
+    final transport = EncryptedChatTransport(Dio(), SignalChatCrypto(vault, 'me', 2));
+    Map<String, dynamic> envelope(int i) => {'recipient': 'me', 'recipientDevice': 2, 'messageId': 'op$i'};
+    for (var i = 0; i < 40; i++) {
+      vault.state['in:peer:op$i'] = jsonEncode({
+        'conversation': 'c',
+        'wire': jsonEncode(envelope(i)),
+        'content': {'kind': 'text', 'text': 'm$i'},
+      });
+    }
+    SealedMessage message(int i, Map<String, dynamic> sealed) => (
+      id: 's$i',
+      mine: false,
+      sender: 'peer',
+      payload: {
+        'envelopes': [sealed],
+      },
+    );
+    final history = [for (var i = 0; i < 40; i++) message(i, envelope(i))];
+    final first = await transport.openedContents('c', history);
+    expect(first, hasLength(40));
+    expect(vault.transactions, 1);
+
+    // Lo ya abierto sale de memoria: las recargas cada pocos segundos no tocan la bóveda.
+    for (final m in history) {
+      transport.rememberContent(m.id, m.payload, first[m.id]!);
+    }
+    expect(await transport.openedContents('c', history), hasLength(40));
+    expect(vault.transactions, 1);
+
+    // Un sobre distinto o de otra conversación no reutiliza lo guardado.
+    final altered = message(3, {...envelope(3), 'ciphertext': 'otro'});
+    expect(await transport.openedContents('c', [altered]), isEmpty);
+    expect(
+      await EncryptedChatTransport(Dio(), SignalChatCrypto(vault, 'me', 2)).openedContents('otra', history),
+      isEmpty,
+    );
+  });
   test('cached private history accepts reordered JSON but rejects modified ciphertext', () async {
     final vault = CachedHistoryVault();
     final envelope = <String, dynamic>{
@@ -176,6 +229,11 @@ void main() {
     );
     final photo = Uint8List.fromList(List.generate(2048, (i) => i % 251));
     final file = await transport.uploadAttachment('conversation', photo, 'image/jpeg');
+    // Lo enviado ya queda guardado cifrado: abrirlo no usa la red.
+    expect(await transport.downloadAttachment('conversation', file), photo);
+    expect(downloads, 0);
+    // Sin copia local (otro teléfono o caché vaciada) se descarga una sola vez.
+    await files.remove(file['id'] as String);
     expect(await transport.downloadAttachment('conversation', file), photo);
     expect(await transport.downloadAttachment('conversation', file), photo);
     expect(downloads, 1);

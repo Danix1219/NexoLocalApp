@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import '../local/file_cache.dart';
 import 'dart:typed_data';
 import 'package:libsignal/libsignal.dart';
@@ -8,6 +9,9 @@ import 'package:uuid/uuid.dart';
 import '../network/api_client.dart';
 import 'signal_chat_crypto.dart';
 
+/// Un mensaje cifrado tal como llega del servidor.
+typedef SealedMessage = ({String id, bool mine, String? sender, Map<String, dynamic>? payload});
+
 /// Ciphertext-only transport. Never falls back to the legacy text/image API.
 class EncryptedChatTransport {
   EncryptedChatTransport(this.dio, this.crypto, {this.files});
@@ -17,6 +21,74 @@ class EncryptedChatTransport {
   final Dio dio;
   final SignalChatCrypto crypto;
   static const root = '/v1/engagement/chat-keys';
+
+  /// Mensajes ya abiertos en esta sesión: (sobre tal como llegó, contenido). Solo memoria.
+  final _opened = <String, (String, Map<String, dynamic>)>{};
+
+  void rememberContent(String messageId, Map<String, dynamic>? payload, Map<String, dynamic> content) {
+    _opened[messageId] = (jsonEncode(payload), content);
+  }
+
+  /// Contenido ya conocido de una lista de mensajes. La memoria evita tocar la bóveda y lo que
+  /// falte se busca en **una sola** lectura (antes se descifraba entera una vez por mensaje).
+  /// Solo devuelve lo que ya se validó al abrirlo; lo demás sigue el camino normal.
+  Future<Map<String, Map<String, dynamic>>> openedContents(String conversation, List<SealedMessage> messages) async {
+    final found = <String, Map<String, dynamic>>{};
+    final missing = <SealedMessage>[];
+    for (final message in messages) {
+      final known = _opened[message.id];
+      if (known != null && known.$1 == jsonEncode(message.payload)) {
+        found[message.id] = known.$2;
+      } else {
+        missing.add(message);
+      }
+    }
+    if (missing.isEmpty) return found;
+    try {
+      await crypto.vault.transaction((state) async {
+        for (final message in missing) {
+          final content = _stored(state, conversation, message);
+          if (content != null) found[message.id] = content;
+        }
+      });
+    } catch (_) {
+      // Sin lectura en bloque: cada mensaje se abre por separado, como antes.
+    }
+    return found;
+  }
+
+  Map<String, dynamic>? _stored(Map<String, String> state, String conversation, SealedMessage message) {
+    try {
+      final envelopes = (message.payload?['envelopes'] as List? ?? const []).whereType<Map>().toList();
+      if (message.mine) {
+        final operation = envelopes.firstOrNull?['messageId'] as String? ?? state['server:${message.id}'];
+        final value = operation == null ? null : state['sent:$operation'];
+        if (value == null) return null;
+        final saved = jsonDecode(value) as Map<String, dynamic>;
+        if (saved['conversation'] != conversation) return null;
+        return Map<String, dynamic>.from(saved['content'] as Map);
+      }
+      final envelope = envelopes
+          .where((e) => e['recipient'] == crypto.account && e['recipientDevice'] == crypto.deviceId)
+          .firstOrNull;
+      if (envelope == null || message.sender == null) return null;
+      final value = state['in:${message.sender}:${envelope['messageId']}'];
+      if (value == null) return null;
+      final saved = jsonDecode(value) as Map<String, dynamic>;
+      // Mismas comprobaciones que al repetir un mensaje en `decrypt`.
+      if (saved['conversation'] != conversation ||
+          !mapEquals(
+            jsonDecode(saved['wire'] as String) as Map<String, dynamic>,
+            Map<String, dynamic>.from(envelope),
+          )) {
+        return null;
+      }
+      return Map<String, dynamic>.from(saved['content'] as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Options options({String? key}) =>
       Options(extra: const {kAuth: true}, headers: {if (key != null) 'Idempotency-Key': key});
 
@@ -56,6 +128,8 @@ class EncryptedChatTransport {
           headers: {'Content-Length': ciphertext.length},
         ),
       );
+      // Lo propio también queda listo (cifrado) para no descargarlo al volver a abrir el chat.
+      await files?.write(id, ciphertext);
       return {'id': id, 'key': base64Encode(key), 'nonce': base64Encode(nonce), 'type': type, 'size': bytes.length};
     } finally {
       cipher.dispose();
