@@ -137,7 +137,7 @@ que falta esa fila.
 
 ```powershell
 cd src\mobile\nexo_app
-flutter build appbundle --release --dart-define=API_BASE_URL=https://nexolocal-ekfpbudfewd4g0cp.northcentralus-01.azurewebsites.net --dart-define=LANDING_URL=https://danix1219.github.io/NexoLocalApp/legal
+flutter build appbundle --release --dart-define=API_BASE_URL=https://nexolocal-ekfpbudfewd4g0cp.northcentralus-01.azurewebsites.net --dart-define=LANDING_URL=https://nexolocalapp.com.mx
 ```
 
 Tarda entre 10 y 15 minutos la primera vez. El resultado queda en:
@@ -172,7 +172,7 @@ correcta y Play lo va a rechazar.
 ### Probarlo en un teléfono antes de subirlo
 
 ```powershell
-flutter run --release --dart-define=API_BASE_URL=https://nexolocal-ekfpbudfewd4g0cp.northcentralus-01.azurewebsites.net --dart-define=LANDING_URL=https://danix1219.github.io/NexoLocalApp/legal
+flutter run --release --dart-define=API_BASE_URL=https://nexolocal-ekfpbudfewd4g0cp.northcentralus-01.azurewebsites.net --dart-define=LANDING_URL=https://nexolocalapp.com.mx
 ```
 
 Con el teléfono conectado por USB y la depuración USB activada. Comprueba al
@@ -184,24 +184,20 @@ es el de Nexo Local y no el de Flutter.
 ## 6. Los avisos legales
 
 Google exige una URL pública de política de privacidad y otra de eliminación
-de cuenta. Ya existen, servidas por GitHub Pages desde `docs/legal` en la rama
-`develop`:
+de cuenta. La versión vigente está en el dominio del proyecto:
 
 | Documento | URL |
 |---|---|
-| Índice | https://danix1219.github.io/NexoLocalApp/legal/ |
-| Aviso de privacidad | https://danix1219.github.io/NexoLocalApp/legal/privacidad/ |
-| Términos de uso | https://danix1219.github.io/NexoLocalApp/legal/terminos/ |
-| Eliminar cuenta | https://danix1219.github.io/NexoLocalApp/legal/eliminar-cuenta/ |
+| Aviso de privacidad | https://nexolocalapp.com.mx/privacidad/ |
+| Términos de uso | https://nexolocalapp.com.mx/terminos/ |
+| Eliminar cuenta | https://nexolocalapp.com.mx/eliminar-cuenta/ |
 
-**Si cambias algo de cómo la app trata los datos, hay que actualizar el aviso
-de privacidad antes de publicar.** No es un formalismo: el aviso está redactado
-conforme a los artículos 16 y 17 de la LFPDPPP y describe el comportamiento
-real del código. Declarar algo que la app no hace, o callar algo que sí hace,
-es lo que se sanciona.
+**Si cambias algo de cómo la app trata los datos, actualiza el aviso antes de
+publicar** (se edita en el proyecto de la web, no en este repositorio).
 
-Los archivos están en `docs/legal/`. Para que un cambio llegue a la web tiene
-que mezclarse en `develop`, que es la rama que publica GitHub Pages.
+Las direcciones antiguas de GitHub Pages (`docs/legal/`) solo redirigen a las
+de arriba. No vuelvas a publicar ahí una copia del texto: dos avisos distintos
+en línea se contradicen.
 
 ---
 
