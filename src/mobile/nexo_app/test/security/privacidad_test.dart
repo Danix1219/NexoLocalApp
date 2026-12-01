@@ -1,3 +1,5 @@
+import 'package:nexo_app/core/network/api_client.dart';
+import 'package:nexo_app/features/auth/data/auth_repository.dart';
 import 'dart:io';
 import 'package:nexo_app/core/local/file_cache.dart';
 import 'package:sqflite/sqflite.dart';
@@ -471,5 +473,23 @@ void main() {
       expect(OfflineCacheInterceptor.cacheable(RequestOptions(path: path, method: 'GET')), isFalse);
     }
     expect(OfflineCacheInterceptor.canQueue(RequestOptions(path: '/v1/discovery/providers', method: 'POST')), isFalse);
+  });
+
+  test('cerrar sesión revoca en el servidor con la sesión actual y nunca impide salir', () async {
+    final adapter = MockAdapter();
+    adapter.on('POST', '/v1/identity/logout', null, status: 204);
+    final auth = AuthRepository(testDio(adapter));
+    expect(await auth.logout('refresh-de-prueba'), isTrue);
+    final call = adapter.last('POST', '/v1/identity/logout');
+    expect((call.body as Map)['refreshToken'], 'refresh-de-prueba');
+    // La petición va marcada para llevar el token de acceso: el servidor lo revoca también.
+    expect(call.options.extra[kAuth], isTrue);
+
+    // Sin red o con error del servidor no lanza: el teléfono cierra la sesión igual y lo avisa.
+    adapter.offline();
+    expect(await auth.logout('refresh-de-prueba'), isFalse);
+    adapter.online();
+    adapter.on('POST', '/v1/identity/logout', {'code': 'server.dependency_unavailable'}, status: 503);
+    expect(await auth.logout('refresh-de-prueba'), isFalse);
   });
 }

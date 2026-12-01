@@ -284,4 +284,26 @@ void main() {
     await api.markDelivered('c', 'm');
     expect(a.last('POST', '/v1/engagement/conversations/c/delivered').body, {'upToMessageId': 'm'});
   });
+
+  test('editar y reintentar solo funcionan dentro del chat privado y viajan cifrados', () async {
+    final vault = AttachmentHistoryVault();
+    final transport = CaptionTransport(testDio(a), SignalChatCrypto(vault, 'me', 1));
+    api = HttpNexoApi(testDio(a), encryptedChat: () async => transport);
+    // Sin haber abierto la conversación no hay con quién cifrar: no se envía nada.
+    await expectLater(api.editMessage('c', 'm1', 'Texto nuevo'), throwsStateError);
+    await expectLater(api.retryPrivateMessage('c'), throwsStateError);
+    a.on('GET', '/v1/engagement/conversations/c/messages', {'encrypted': true, 'peerAccountId': 'peer', 'items': []});
+    await api.messages('c');
+    final before = a.calls.length;
+
+    await api.editMessage('c', 'm1', '  Texto nuevo  ');
+    expect(transport.content, {'kind': 'text', 'text': 'Texto nuevo', 'editOf': 'm1'});
+    await expectLater(api.editMessage('c', 'm1', '   '), throwsStateError);
+    await expectLater(api.editMessage('c', 'm1', 'x' * 1001), throwsStateError);
+
+    await api.retryPrivateMessage('c');
+    expect(transport.retries, 1);
+    // Nada salió por la ruta de texto sin cifrar.
+    expect(a.calls.skip(before).where((call) => call.path.endsWith('/conversations/c/messages')), isEmpty);
+  });
 }

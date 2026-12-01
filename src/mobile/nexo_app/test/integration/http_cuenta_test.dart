@@ -1,3 +1,4 @@
+import 'package:nexo_app/core/network/api_exception.dart';
 import 'package:nexo_app/core/network/api_client.dart';
 import 'package:nexo_app/data/models.dart';
 import 'package:nexo_app/features/auth/data/auth_repository.dart';
@@ -124,5 +125,54 @@ void main() {
     expect(await api.requestDeletion(password: testPasswordForFixture(), reason: 'prueba'), contains('30'));
     await api.cancelDeletion();
     expect(a.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /v1/identity/me/deletion'));
+  });
+
+  group('acceso: rutas y cuerpos contra el contrato', () {
+    late MockAdapter adapter;
+    late AuthRepository auth;
+    setUp(() {
+      adapter = MockAdapter();
+      auth = AuthRepository(testDio(adapter));
+    });
+
+    test('iniciar sesión pide token por contraseña con el correo normalizado', () async {
+      adapter.on('POST', '/connect/token', {'access_token': 'acceso', 'refresh_token': 'refresco', 'expires_in': 600});
+      final tokens = await auth.login('  Ana.Lopez@Example.COM ', testPasswordForFixture());
+      expect(tokens.accessToken, 'acceso');
+      expect(tokens.refreshToken, 'refresco');
+      final body = adapter.last('POST', '/connect/token').body as Map;
+      expect(body['grant_type'], 'password');
+      expect(body['username'], 'ana.lopez@example.com');
+    });
+
+    test('una contraseña incorrecta conserva el código estable del error', () async {
+      adapter.on('POST', '/connect/token', {'error': 'invalid_grant'}, status: 400);
+      await expectLater(
+        auth.login('ana@example.com', testPasswordForFixture()),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invalid_grant')),
+      );
+    });
+
+    test('registro y recuperación: pedir código, confirmarlo y cambiar la contraseña', () async {
+      adapter.on('POST', '/v1/identity/email/verification', {'expiresInSeconds': 900, 'resendAfterSeconds': 60});
+      adapter.on('POST', '/v1/identity/password/forgot', {'expiresInSeconds': 900}, status: 202);
+      adapter.on('POST', '/v1/identity/email/verification/confirm', {
+        'verificationTicket': 'ticket-1',
+        'accountExists': true,
+      });
+      adapter.on('POST', '/v1/identity/password/reset', null, status: 204);
+
+      expect((await auth.sendSignupCode(' Ana@Example.com')).resendAfterSeconds, 60);
+      expect((adapter.last('POST', '/v1/identity/email/verification').body as Map)['purpose'], 'signup');
+      expect((await auth.requestPasswordReset('ana@example.com')).expiresInSeconds, 900);
+      final confirmed = await auth.confirmCode('ana@example.com', '123456');
+      expect(confirmed.ticket, 'ticket-1');
+      expect(confirmed.accountExists, isTrue);
+      final next = testPasswordForFixture();
+      await auth.resetPassword(ticket: confirmed.ticket, password: next, confirm: next);
+      final reset = adapter.last('POST', '/v1/identity/password/reset').body as Map;
+      expect(reset['verificationTicket'], 'ticket-1');
+      expect(reset['password'], reset['passwordConfirm']);
+    });
   });
 }
