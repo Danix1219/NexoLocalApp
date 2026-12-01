@@ -1,0 +1,11 @@
+# Tareas
+
+- [ ] T-001 - FR-001/AC-001: Pedir la baja no cierra la app: aunque otra peticion pierda la sesion antes de la respuesta, se muestra una confirmacion con la fecha y como arrepentirse. Acepta: prueba de widget: la sesion se cierra durante la peticion, la app sigue abierta y confirma. Estado: implementada; aceptación pendiente.
+- [ ] T-002 - FR-002/AC-002: Con baja pendiente se muestra una pantalla propia, sin barra inferior, con fecha limite, dias restantes y las opciones conservar o salir. Acepta: prueba de widget: pantalla de recuperacion sin navegacion; Conservar llega a DELETE /v1/identity/me/deletion. Estado: implementada; aceptación pendiente.
+- [ ] T-003 - FR-003/AC-003: El historial del pedido se muestra en espanol, desde quien lo lee, con fecha y como linea de tiempo; un tipo desconocido no se muestra en ingles. Acepta: prueba de widget y de formato de fecha: ningun texto created/accepted ni tipo desconocido. Estado: implementada; aceptación pendiente.
+- [ ] T-004 - FR-004/AC-004: Si un numero no se puede ver se explica el motivo dentro de la hoja, sin quedar cargando. Acepta: prueba de widget con contact.phone_not_available: aviso visible, sin indicador de carga. Estado: implementada; aceptación pendiente.
+- [ ] T-005 - FR-005/AC-005: Perfiles y publicaciones se comparten con https://nexolocalapp.com.mx; la app acepta esos enlaces solo para esas dos secciones y conserva los nexolocal:// anteriores. Acepta: pruebas de seguridad: hosts, puertos, rutas privadas y recorridos con '..' rechazados. Estado: implementada; aceptación pendiente.
+- [ ] T-006 - FR-006/AC-006: Al elegir atencion en local se advierte antes de guardar que el punto exacto sera publico; el aviso resumido identifica al responsable y describe ubicacion, asistente y buscador con IA. Acepta: revision de textos en onboarding, editor de zona, selector de mapa y hoja de privacidad. Estado: implementada; aceptación pendiente.
+- [ ] T-007 - FR-007, NFR-001/AC-007: El historial cifrado se abre con una sola lectura de la boveda, la foto decodificada se conserva en memoria y las conversaciones recientes se preparan en segundo plano. Acepta: prueba: 40 mensajes en una transaccion y cero en la recarga; sobre alterado o de otra conversacion no reutiliza contenido. Estado: implementada; aceptación pendiente.
+
+- [ ] Aceptacion humana en dispositivo y CI remoto.

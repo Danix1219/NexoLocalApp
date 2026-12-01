@@ -328,3 +328,8 @@ Evidencia local: `assembleDebug` con caché de Gradle vacía y el espejo termin�
 ## 2026-11-26 · Eliminación de cuenta
 Estado: la hoja avisa lo que no se recupera; pruebas de la pantalla de solicitud y de recuperación; corregidos cuatro textos sin tilde. El borrado entre módulos se implementó en la API.
 Evidencia local: 358 pruebas y análisis sin observaciones. Falta el recorrido en el teléfono.
+
+## 2026-11-30 · Baja, historial, teléfono, enlaces propios y chat (spec 061)
+Estado: implementado en local; aceptación en teléfono y CI remoto pendientes.
+Causas: la API revoca las sesiones al pedir la baja y la hoja hacía un `pop` de más que cerraba la app; el aviso del teléfono quedaba detrás de la hoja; la bóveda del chat se descifraba entera una vez por mensaje en cada recarga.
+A evitar: `showNexoToast` para errores dentro de una hoja; `ref` o `Navigator` capturados después de una espera que puede cerrar la sesión.
