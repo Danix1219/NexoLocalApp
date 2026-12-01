@@ -31,7 +31,7 @@ comprobar dice **No verificado**. Redactada con asistencia de Claude Code; revis
 | 21 | IA generativa | **Asistente de redacción** (`POST /v1/assist/draft`, Azure OpenAI) y, en el servidor, respaldo con IA para el buscador. La configuración en producción: **no verificada**. |
 | 22 | ¿Logout consumiendo endpoint? | **Sí**, `POST /v1/identity/logout`; después borra los datos locales. Si el servidor no responde, cierra en el teléfono y lo avisa. **Antes no tenía ninguna prueba; ahora sí.** |
 
-## Parches de esta auditoría (NEX-85; pendientes de integrar)
+## Parches de esta auditoría (NEX-85; integrados en develop)
 
 - Pruebas de las 8 llamadas que ninguna suite ejecutaba, incluido el logout (370 pruebas aprobadas; cobertura lógica 81.5 %).
 - Las páginas legales antiguas de GitHub Pages redirigen al aviso vigente; la guía de publicación usa el dominio propio.
@@ -41,10 +41,10 @@ comprobar dice **No verificado**. Redactada con asistencia de Claude Code; revis
 
 - Marcar como **obligatorios** en GitHub el pipeline (`5 · Puerta de calidad` en la API y el trabajo de CI verde en la app) y exigir al menos 1 aprobación.
 - Desplegar la API; después comprobar cabeceras, que los límites distingan direcciones y que Application Insights reciba datos (revisar costo y que no lleguen datos personales).
-- Revisar en el portal de Azure instancias, plan y los fallos 502 observados.
+- Revisar en el portal de Azure la causa de los 502 observados (2 instancias B1 ya confirmadas con captura del portal el 2026-12-01).
 - Poner `LANDING_URL=https://nexolocalapp.com.mx` en las variables del repositorio y las URL nuevas en Play Console.
 - OIDC para desplegar la API; DAST sobre rutas reales; alertas; SBOM y firma de artefactos; WAF.
-- Decidir *pinning*, Play Integrity y MobSF. Decidir CDN y segunda instancia (tienen costo y cuota).
+- Decidir *pinning* y Play Integrity, y el proveedor de CDN. El análisis estático móvil (mobsfscan) se prepara aparte.
 - Pruebas funcionales y de aislamiento para las rutas del anexo B; recorrido en teléfono físico.
 
 ## Anexo A · Rúbrica DevSecOps (propia)
