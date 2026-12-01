@@ -167,7 +167,7 @@ class HttpNexoApi implements NexoApi {
     if (id == null || !RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(id)) {
       throw const ApiException(code: 'client.unexpected_response');
     }
-    return 'nexolocal://profile/$id';
+    return 'https://${Env.linkHost}/profile/$id';
   }
 
   @override

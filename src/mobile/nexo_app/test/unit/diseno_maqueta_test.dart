@@ -754,7 +754,7 @@ void main() {
         });
       }
       expect(qr.embeddedImage, isNull);
-      expect(find.text('Necesitas tener la app instalada.'), findsOneWidget);
+      expect(find.text('Si no tienen la app, verán cómo obtenerla.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1319,7 +1319,10 @@ void main() {
     await tester.tap(find.text('Ver c\u00f3digo QR'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileQrCard), findsOneWidget);
-    expect(tester.widget<ProfileQrCard>(find.byType(ProfileQrCard)).link, 'nexolocal://provider/public-profile');
+    expect(
+      tester.widget<ProfileQrCard>(find.byType(ProfileQrCard)).link,
+      'https://nexolocalapp.com.mx/provider/public-profile',
+    );
     expect(shared, isFalse);
     expect(tester.takeException(), isNull);
   });

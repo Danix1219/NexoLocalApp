@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/session_controller.dart';
+import 'env.dart';
 import '../features/account/account_page.dart';
 import '../features/account/deletion_pages.dart';
 import '../features/account/my_profile_page.dart';
@@ -88,11 +89,35 @@ class Routes {
   /// Secciones a las que puede llevar un aviso o enlace (spec 043/046).
   static const deepLinkSections = {'orders', 'requests', 'chat', 'provider', 'profile', 'saved'};
 
-  /// `nexolocal://orders/123` → `/orders/123`. Solo acepta el esquema propio
-  /// (o una ruta interna) hacia secciones conocidas; cualquier otra cosa
-  /// (https://…, rutas con `..`, caracteres raros) se ignora.
+  /// Lo único que puede llegar desde la web: contenido que se comparte.
+  static const webLinkSections = {'provider', 'profile'};
+
+  /// `https://nexolocalapp.com.mx/provider/1` → `/provider/1`. Las redes añaden parámetros
+  /// (`?fbclid=…`) y a veces una barra final: se descartan.
+  static String? _fromWebLink(String link) {
+    final uri = Uri.tryParse(link);
+    if (uri == null || uri.scheme != 'https' || uri.userInfo.isNotEmpty || uri.hasPort) return null;
+    if (uri.host != Env.linkHost && uri.host != 'www.${Env.linkHost}') return null;
+    // Se valida el texto tal como llegó: `Uri` ya habría resuelto un «..».
+    var raw = link.split('#').first.split('?').first;
+    final start = raw.indexOf('/', 'https://'.length);
+    if (start < 0) return null;
+    raw = raw.substring(start);
+    if (raw.length > 1 && raw.endsWith('/')) raw = raw.substring(0, raw.length - 1);
+    return webLinkSections.contains(raw.split('/').elementAtOrNull(1)) ? raw : null;
+  }
+
+  /// `nexolocal://orders/123` → `/orders/123`. Acepta el esquema propio, una ruta interna
+  /// o un enlace `https` del dominio propio (solo perfiles y publicaciones), siempre hacia
+  /// secciones conocidas; cualquier otra cosa se ignora.
   static String? fromDeepLink(String? link) {
-    if (link == null || link.isEmpty || link.length > 200) return null;
+    if (link == null || link.isEmpty) return null;
+    if (link.startsWith('https://')) {
+      if (link.length > 2000) return null;
+      final web = _fromWebLink(link);
+      return web == null ? null : fromDeepLink(web);
+    }
+    if (link.length > 200) return null;
     String path;
     if (link.startsWith('nexolocal://')) {
       path = '/${link.substring('nexolocal://'.length)}';

@@ -6,9 +6,12 @@ import 'package:nexo_app/app/router.dart';
 /// rutas no previstas.
 void main() {
   test('shared profiles and publications use only real application routes', () {
-    expect(shareableAppLink('/p/profile-id'), 'nexolocal://provider/profile-id');
+    expect(shareableAppLink('/p/profile-id'), 'https://nexolocalapp.com.mx/provider/profile-id');
     final work = shareableAppLink('/provider/profile-id/work/work-id');
-    expect(work, 'nexolocal://provider/profile-id/work/work-id');
+    expect(work, 'https://nexolocalapp.com.mx/provider/profile-id/work/work-id');
+    // Lo privado nunca se comparte como enlace web.
+    expect(shareableAppLink('/orders/ord_1'), isNull);
+    expect(shareableAppLink('/chat/c_1'), isNull);
     expect(Routes.fromDeepLink(work), '/provider/profile-id/work/work-id');
     expect(shareableAppLink('/w/work-id'), isNull);
     expect(shareableAppLink('https://nexolocal.mx/p/id'), isNull);
@@ -18,6 +21,31 @@ void main() {
     expect(Routes.fromDeepLink('nexolocal://orders/ord_1'), '/orders/ord_1');
     expect(Routes.fromDeepLink('nexolocal://requests/ra1/interested'), '/requests/ra1/interested');
     expect(Routes.fromDeepLink('/chat/cnv_9'), '/chat/cnv_9');
+  });
+
+  test('del dominio propio solo entran perfiles y publicaciones', () {
+    const base = 'https://nexolocalapp.com.mx';
+    expect(Routes.fromDeepLink('$base/provider/p1'), '/provider/p1');
+    expect(Routes.fromDeepLink('$base/provider/p1/work/w1/'), '/provider/p1/work/w1');
+    expect(Routes.fromDeepLink('https://www.nexolocalapp.com.mx/profile/abc-1'), '/profile/abc-1');
+    // Las redes sociales añaden parámetros: no estorban ni se usan.
+    expect(Routes.fromDeepLink('$base/provider/p1?fbclid=${'x' * 300}#a'), '/provider/p1');
+    for (final bad in [
+      '$base/orders/1',
+      '$base/chat/c_1',
+      '$base/saved',
+      '$base/',
+      base,
+      '$base/provider/../orders/1',
+      '$base/provider/p1%2F..',
+      '$base/provider/p1/unexpected',
+      'https://nexolocalapp.com.mx.evil.example/provider/p1',
+      'https://evil.example@nexolocalapp.com.mx/provider/p1',
+      'https://nexolocalapp.com.mx:8443/provider/p1',
+      'http://nexolocalapp.com.mx/provider/p1',
+    ]) {
+      expect(Routes.fromDeepLink(bad), isNull, reason: bad);
+    }
   });
 
   test('rechaza otros esquemas, hosts y rutas', () {

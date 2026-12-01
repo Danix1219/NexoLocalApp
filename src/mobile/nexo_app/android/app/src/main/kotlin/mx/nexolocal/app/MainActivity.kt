@@ -21,8 +21,12 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.dataString?.takeIf { it.startsWith("nexolocal://") }?.let { appLinks?.invokeMethod("open", it) }
+        intent.dataString?.takeIf { isAppLink(it) }?.let { appLinks?.invokeMethod("open", it) }
     }
+    // Esquema propio o dominio propio; Dart vuelve a validar la ruta completa.
+    private fun isAppLink(link: String) =
+        link.startsWith("nexolocal://") || link.startsWith("https://nexolocalapp.com.mx/") ||
+            link.startsWith("https://www.nexolocalapp.com.mx/")
     private var privateSource: MediaDataSource? = null
     private var privatePlayer: MediaPlayer? = null
     private var privatePlaybackResult: Result? = null
@@ -43,13 +47,13 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         appLinks = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mx.nexolocal/links")
         appLinks?.setMethodCallHandler { call, result ->
-            if (call.method == "initial") result.success(intent.dataString?.takeIf { it.startsWith("nexolocal://") }) else result.notImplemented()
+            if (call.method == "initial") result.success(intent.dataString?.takeIf { isAppLink(it) }) else result.notImplemented()
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mx.nexolocal/share").setMethodCallHandler { call, result ->
             if (call.method != "share") result.notImplemented()
             else {
                 val text = call.argument<String>("text")
-                if (text == null || !text.startsWith("nexolocal://")) result.error("INVALID_LINK", "Enlace invalido", null)
+                if (text == null || !isAppLink(text)) result.error("INVALID_LINK", "Enlace invalido", null)
                 else {
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), call.argument<String>("title") ?: "Nexo Local"))
                     result.success(null)

@@ -1,3 +1,4 @@
+import '../../app/env.dart';
 import 'dart:async';
 import '../../core/network/api_exception.dart';
 import 'package:flutter/material.dart';
@@ -458,11 +459,13 @@ Future<void> showWorkSheet(BuildContext context, Work w) => showNexoSheet<void>(
   ),
 );
 
-/// Enlaces de la aplicacion instalada; no se inventa un dominio web.
+/// Enlace del dominio propio: abre la app si está instalada y, si no, una página que
+/// explica cómo abrirlo. Solo perfiles y publicaciones.
 String? shareableAppLink(String path) {
   final normalized = path.startsWith('/p/') ? '/provider/${path.substring(3)}' : path;
-  if (Routes.fromDeepLink(normalized) == null) return null;
-  return 'nexolocal:/$normalized';
+  if (!normalized.startsWith('/') || Routes.fromDeepLink(normalized) == null) return null;
+  if (!Routes.webLinkSections.contains(normalized.split('/')[1])) return null;
+  return 'https://${Env.linkHost}$normalized';
 }
 
 void shareLink(String path, String what) {
@@ -510,7 +513,7 @@ Future<void> showProfileShareSheet(
         ),
         const SizedBox(height: 12),
         Text(
-          'El enlace abre Nexo Local si la app est\u00e1 instalada.',
+          'El enlace abre Nexo Local. Si no tienen la app, ver\u00e1n c\u00f3mo obtenerla.',
           style: NexoText.body(14, color: NexoColors.muted),
         ),
       ],

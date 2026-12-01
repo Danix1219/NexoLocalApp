@@ -11,6 +11,10 @@ class Env {
     defaultValue: 'https://nexolocal-ekfpbudfewd4g0cp.northcentralus-01.azurewebsites.net',
   );
 
+  /// Dominio propio de los enlaces que se comparten (perfiles y publicaciones).
+  /// Debe coincidir con el `intent-filter` de AndroidManifest.xml.
+  static const linkHost = 'nexolocalapp.com.mx';
+
   /// Landing con el aviso de privacidad, términos y baja de cuenta (requisito
   /// 16/17 del profesor). Vacío = solo el texto dentro de la app.
   static const landingUrl = String.fromEnvironment('LANDING_URL');

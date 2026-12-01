@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/env.dart';
 import '../../core/widgets/ui.dart';
 import '../../core/widgets/photo_feedback.dart';
 import '../../data/api_provider.dart';
@@ -35,7 +36,7 @@ class SharedProfilePage extends ConsumerWidget {
                         title: 'Foto de perfil',
                         circular: true,
                         name: name,
-                        profileLink: 'nexolocal://profile/$id',
+                        profileLink: 'https://${Env.linkHost}/profile/$id',
                       ),
                       child: NexoAvatar(name: name, url: photo, size: 120),
                     ),
