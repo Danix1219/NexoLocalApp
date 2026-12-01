@@ -333,3 +333,8 @@ Evidencia local: 358 pruebas y análisis sin observaciones. Falta el recorrido e
 Estado: implementado en local; aceptación en teléfono y CI remoto pendientes.
 Causas: la API revoca las sesiones al pedir la baja y la hoja hacía un `pop` de más que cerraba la app; el aviso del teléfono quedaba detrás de la hoja; la bóveda del chat se descifraba entera una vez por mensaje en cada recarga.
 A evitar: `showNexoToast` para errores dentro de una hoja; `ref` o `Navigator` capturados después de una espera que puede cerrar la sesión.
+
+## 2026-12-01 · Auditoría de evaluación v1 y parches
+Estado: parches en rama (NEX-85), sin integrar. Informe en `docs/auditoria-evaluacion-v1.md`.
+Verificación: 370 pruebas aprobadas; cobertura de la capa lógica 81.5 %.
+A evitar: mantener dos copias publicadas de los avisos legales.
