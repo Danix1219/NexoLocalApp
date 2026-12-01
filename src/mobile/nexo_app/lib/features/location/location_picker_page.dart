@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../common/actions.dart';
 import '../../app/env.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/theme/typography.dart';
@@ -22,6 +23,7 @@ class LocationPickerArgs {
     this.subtitle,
     this.initial,
     this.radiusKm = 10,
+    this.publicPoint = false,
     this.showRadius = true,
     this.button = 'Usar esta ubicación',
   });
@@ -30,6 +32,9 @@ class LocationPickerArgs {
   final GeoPoint? initial;
   final int radiusKm;
   final bool showRadius;
+
+  /// El punto elegido se mostrará tal cual a otras personas (atención en local).
+  final bool publicPoint;
   final String button;
 }
 
@@ -379,8 +384,10 @@ class _LocationPickerPageState extends ConsumerState<LocationPickerPage> {
                   ),
                 ],
                 const SizedBox(height: 14),
+                if (widget.args.publicPoint) ...[const WarnNotice(kPublicLocationWarning), const SizedBox(height: 8)],
                 Text(
-                  'Tu punto exacto no se publica. La búsqueda de direcciones se procesa con Photon y datos de OpenStreetMap.',
+                  '${widget.args.publicPoint ? '' : 'Tu punto exacto no se publica. '}'
+                  'La búsqueda de direcciones se procesa con Photon y datos de OpenStreetMap.',
                   style: NexoText.body(12, color: NexoColors.muted, height: 1.4),
                 ),
                 const SizedBox(height: 6),

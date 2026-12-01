@@ -9,6 +9,7 @@ import '../../core/chat/chat_vault.dart';
 import '../../data/api_provider.dart';
 import '../../data/models.dart';
 import '../../data/nexo_api.dart';
+import 'private_chat_media.dart';
 
 enum ChatSendState { queued, sending, failed, sent }
 
@@ -52,7 +53,11 @@ final chatExperienceProvider = Provider<ChatExperience>((ref) {
   );
   experience.download = (conversation, file) async =>
       (await ref.read(privateChatProvider.future)).downloadAttachment(conversation, file);
+  experience
+    ..decodePhoto = PrivatePhoto.warm
+    ..forgetPhoto = PrivatePhoto.forget;
   ref.onDispose(experience.dispose);
+  ref.onDispose(PrivatePhoto.forgetAll);
   return experience;
 });
 
@@ -79,6 +84,51 @@ class ChatExperience extends ChangeNotifier {
   /// Descarga y descifra un adjunto; sin esto no hay precarga.
   Future<Uint8List> Function(String conversation, Map<String, dynamic> file)? download;
 
+  /// Deja decodificada una foto precargada y la olvida cuando deja de existir.
+  void Function(String key, Uint8List bytes)? decodePhoto;
+  void Function(String key)? forgetPhoto;
+  final _photos = <String>{};
+  final _warmed = <String, String>{};
+  final _warmQueue = <String>[];
+  bool _warming = false;
+
+  static const _warmConversations = 6;
+  static const _warmAttachments = 8;
+  static const _openAttachments = 30;
+  static const _decodeAhead = 12;
+
+  /// Prepara en segundo plano las conversaciones recientes de la bandeja: al entrar ya están
+  /// el texto, las fotos y las notas de voz. [rows] va de la más reciente a la más antigua y la
+  /// firma de cada una cambia cuando llega algo nuevo.
+  void warm(Iterable<({String id, String signature})> rows) {
+    if (_disposed) return;
+    for (final row in rows.take(_warmConversations)) {
+      if (_warmed[row.id] == row.signature) continue;
+      _warmed[row.id] = row.signature;
+      if (!_warmQueue.contains(row.id)) _warmQueue.add(row.id);
+    }
+    if (!_warming && _warmQueue.isNotEmpty) unawaited(_warmNext());
+  }
+
+  Future<void> _warmNext() async {
+    _warming = true;
+    try {
+      while (!_disposed && _warmQueue.isNotEmpty) {
+        final id = _warmQueue.removeAt(0);
+        try {
+          await restore(id);
+          final latest = await api().messages(id);
+          if (!_disposed) remember(latest, attachments: _warmAttachments);
+        } catch (_) {
+          // Se reintenta con la siguiente actualización de la bandeja.
+          _warmed.remove(id);
+        }
+      }
+    } finally {
+      _warming = false;
+    }
+  }
+
   static const _memoryLimit = 40 * 1024 * 1024;
   ChatThread? thread(String id) => _threads[id];
   List<LocalChatMessage> pending(String id) => List.unmodifiable(_pending[id] ?? const []);
@@ -96,6 +146,8 @@ class ChatExperience extends ChangeNotifier {
       final value = jsonDecode(raw) as Map<String, dynamic>;
       _threads[id] = decodeHistory(id, value);
       notifyListeners();
+      // Lo guardado ya trae sus adjuntos: se abren sin esperar al servidor.
+      _prefetch(_threads[id]!, _openAttachments);
     } catch (_) {
       /* First sync remains authoritative; never replace an unreadable vault. */
     }
@@ -139,12 +191,16 @@ class ChatExperience extends ChangeNotifier {
     );
   }
 
-  void remember(ChatThread thread) {
+  void remember(ChatThread thread, {int attachments = _openAttachments}) {
     if (_disposed) return;
     final previous = _threads[thread.id];
     for (final deleted in thread.messages.where((m) => m.kind == 'deleted')) {
       final old = previous?.messages.where((m) => m.id == deleted.id).firstOrNull;
-      if (old?.privateAttachment != null) _wipe(_media.remove('${thread.id}:${old!.privateAttachment!['id']}'));
+      if (old?.privateAttachment != null) {
+        final key = '${thread.id}:${old!.privateAttachment!['id']}';
+        _wipe(_media.remove(key));
+        if (_photos.remove(key)) forgetPhoto?.call(key);
+      }
     }
     _threads[thread.id] = thread;
     _loaded.add(thread.id);
@@ -159,14 +215,14 @@ class ChatExperience extends ChangeNotifier {
     }
     notifyListeners();
     unawaited(_persist(thread));
-    _prefetch(thread);
+    _prefetch(thread, attachments);
   }
 
   /// Fotos y notas de voz se piden en cuanto llega el hilo, de la más nueva a
   /// la más antigua, para que ya estén listas al verlas o reproducirlas.
-  void _prefetch(ChatThread thread) {
+  void _prefetch(ChatThread thread, int limit) {
     if (download == null) return;
-    final wanted = thread.messages.reversed.where((m) => m.privateAttachment?['id'] is String).take(30);
+    final wanted = thread.messages.reversed.where((m) => m.privateAttachment?['id'] is String).take(limit);
     for (final message in wanted) {
       final file = message.privateAttachment!;
       final key = '${thread.id}:${file['id']}';
@@ -205,6 +261,9 @@ class ChatExperience extends ChangeNotifier {
         // La precarga no desplaza lo que ya está listo: lo demás queda en disco.
         final used = _media.values.fold<int>(0, (total, value) => total + value.length);
         if (evict || used + bytes.length <= _memoryLimit) cacheMedia(key, bytes);
+        if (!_disposed && '${file['type']}'.startsWith('image/') && _photos.length < _decodeAhead) {
+          if (_photos.add(key)) decodePhoto?.call(key, bytes);
+        }
       } finally {
         bytes.fillRange(0, bytes.length, 0);
       }
@@ -346,6 +405,12 @@ class ChatExperience extends ChangeNotifier {
         _wipe(m.bytes);
       }
     }
+    // Al cambiar de cuenta no queda ninguna foto privada decodificada.
+    for (final key in {..._photos, ..._media.keys}) {
+      forgetPhoto?.call(key);
+    }
+    _photos.clear();
+    _warmQueue.clear();
     for (final bytes in _media.values) {
       _wipe(bytes);
     }

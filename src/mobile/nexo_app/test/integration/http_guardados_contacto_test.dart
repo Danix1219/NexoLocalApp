@@ -59,7 +59,7 @@ void main() {
     const id = 'a98cb637-4cc0-4ab5-bd27-c5bfa3cedb63';
     a.on('POST', '/v1/identity/me/profile-share', {'shareId': id});
     a.on('GET', '/v1/identity/profiles/$id', {'name': 'Solicitante', 'photoUrl': null});
-    expect(await api.shareProfile(), 'nexolocal://profile/$id');
+    expect(await api.shareProfile(), 'https://nexolocalapp.com.mx/profile/$id');
     expect((await api.sharedProfile(id))['name'], 'Solicitante');
   });
 

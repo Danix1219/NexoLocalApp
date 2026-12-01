@@ -53,6 +53,21 @@ for esquema, accion in (("https", "VIEW"), ("tel", "DIAL")):
                   f'            <data android:scheme="{esquema}" />\n        </intent>\n')
         m = re.sub(r"\n[ \t]*</queries>", lambda _: "\n" + intent + "    </queries>", m, count=1)
 
+# Enlaces https del dominio propio (perfiles y publicaciones).
+if 'android:host="nexolocalapp.com.mx"' not in m:
+    web = """            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="nexolocalapp.com.mx" />
+                <data android:pathPrefix="/provider/" />
+                <data android:pathPrefix="/profile/" />
+            </intent-filter>
+        """
+    m = re.sub(r"(<activity\b[^>]*android:name=\"\.MainActivity\"[\s\S]*?)(</activity>)",
+               lambda g: g.group(1) + web + g.group(2), m, count=1)
+
 # Enlaces nexolocal:// (avisos push y landing) hacia la actividad principal.
 if 'android:scheme="nexolocal"' not in m:
     filtro = """            <intent-filter>

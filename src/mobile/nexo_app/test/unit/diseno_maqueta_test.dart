@@ -1,3 +1,4 @@
+import 'package:nexo_app/features/orders/order_history.dart';
 import 'package:nexo_app/features/shell/guest_tour.dart';
 import 'package:nexo_app/features/common/publication_actions_ui.dart';
 import 'package:nexo_app/features/messages/voice_composer.dart';
@@ -133,7 +134,10 @@ class VisualSession extends SessionController {
 class DeletingSession extends VisualSession {
   static int signOuts = 0;
   @override
-  Future<void> signOutLocal() async => signOuts++;
+  Future<void> signOutLocal() async {
+    signOuts++;
+    state = const SessionState.signedOut();
+  }
 }
 
 class RecoverySession extends VisualSession {
@@ -750,7 +754,7 @@ void main() {
         });
       }
       expect(qr.embeddedImage, isNull);
-      expect(find.text('Necesitas tener la app instalada.'), findsOneWidget);
+      expect(find.text('Si no tienen la app, verán cómo obtenerla.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1315,7 +1319,10 @@ void main() {
     await tester.tap(find.text('Ver c\u00f3digo QR'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileQrCard), findsOneWidget);
-    expect(tester.widget<ProfileQrCard>(find.byType(ProfileQrCard)).link, 'nexolocal://provider/public-profile');
+    expect(
+      tester.widget<ProfileQrCard>(find.byType(ProfileQrCard)).link,
+      'https://nexolocalapp.com.mx/provider/public-profile',
+    );
     expect(shared, isFalse);
     expect(tester.takeException(), isNull);
   });
@@ -2307,6 +2314,69 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('si el número no se comparte, la hoja lo explica y no se queda cargando', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final adapter = MockAdapter();
+    adapter.on('POST', '/v1/engagement/contacts/phone', problem('contact.phone_not_available', 403), status: 403);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(VisualSession.new),
+          apiProvider.overrideWithValue(HttpNexoApi(testDio(adapter))),
+        ],
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => showContactSheet(context, ref, const ProviderMini(id: 'p', name: 'Don Beto')),
+                child: const Text('Contactar'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Contactar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver número'));
+    await tester.pumpAndSettle();
+    // El aviso va dentro de la hoja y ya no se ofrece volver a pedirlo.
+    expect(find.text('Don Beto no comparte su número. Escríbele por el chat.'), findsOneWidget);
+    expect(find.text('Ver número'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Iniciar chat'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('el historial del pedido se cuenta en español y desde quien lo lee', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrderHistory(
+            role: 'client',
+            other: 'Nexo Local',
+            events: [
+              TimelineEvent('created', 'client', '', DateTime(2026, 11, 30, 21, 5)),
+              const TimelineEvent('accepted', 'provider', ''),
+              const TimelineEvent('algoNuevo', 'provider', ''),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Hiciste el pedido'), findsOneWidget);
+    expect(find.text('Nexo Local aceptó el pedido'), findsOneWidget);
+    expect(find.text('El pedido se actualizó'), findsOneWidget);
+    for (final raw in ['created', 'accepted', 'algoNuevo']) {
+      expect(find.text(raw), findsNothing);
+    }
+    expect(orderStepTime(DateTime(2026, 11, 30, 21, 5), now: DateTime(2026, 11, 30, 22)), 'Hoy, 9:05 p. m.');
+    expect(orderStepTime(DateTime(2026, 11, 29, 0, 7), now: DateTime(2026, 11, 30)), 'Ayer, 12:07 a. m.');
+    expect(orderStepTime(DateTime(2025, 3, 2, 12), now: DateTime(2026, 11, 30)), '2 mar 2025, 12:00 p. m.');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('precios marca el error junto al campo y no descarta filas sin avisar', (tester) async {
     final adapter = await openSheet(
       tester,
@@ -2414,6 +2484,37 @@ void main() {
     await tester.pumpAndSettle();
     expect((adapter.last('POST', '/v1/identity/me/deletion').body as Map)['password'], 'NoEsUnSecreto1');
     expect(DeletingSession.signOuts, 1);
+    // La app no se cierra: confirma la solicitud y explica cómo arrepentirse.
+    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
+    expect(find.textContaining('Conservar mi cuenta'), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recibimos tu solicitud'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('si la sesión se cierra a media baja, la app sigue abierta y confirma', (tester) async {
+    DeletingSession.signOuts = 0;
+    final adapter = await openAccount(tester, DeletingSession.new);
+    // Como en el teléfono: la API revoca las sesiones y otra petición recibe 401
+    // antes de que llegue la respuesta de la baja.
+    adapter.onRaw('POST', '/v1/identity/me/deletion', (_) {
+      final scope = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
+      unawaited(scope.read(sessionProvider.notifier).signOutLocal());
+      return jsonBody({'status': 'pendingDeletion', 'daysRemaining': 30}, status: 202);
+    });
+    await tester.scrollUntilVisible(find.text('Eliminar mi cuenta'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar mi cuenta'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'NoEsUnSecreto1');
+    final confirm = find.byWidgetPredicate((w) => w is NexoButton && w.label == 'Eliminar mi cuenta');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -2421,9 +2522,11 @@ void main() {
 
   testWidgets('con la baja pendiente solo se puede conservar la cuenta o salir', (tester) async {
     final adapter = await openAccount(tester, RecoverySession.new);
-    expect(find.text('Tu cuenta tiene una baja pendiente'), findsOneWidget);
-    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Tu cuenta está por eliminarse'), findsOneWidget);
+    expect(find.text('Seguir con la eliminación y salir'), findsOneWidget);
     expect(find.text('Eliminar mi cuenta'), findsNothing);
+    // Pantalla propia: sin barra inferior ni accesos a otras secciones.
+    expect(find.text('Mensajes'), findsNothing);
     await tester.tap(find.text('Conservar mi cuenta'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

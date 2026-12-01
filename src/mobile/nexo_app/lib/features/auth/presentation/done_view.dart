@@ -6,10 +6,27 @@ import '../../../app/theme/typography.dart';
 import '../../../core/widgets/nexo_icon.dart';
 import '../../../core/widgets/ob_scaffold.dart';
 
+/// `warning`: misma composición en ámbar, para un aviso que pide decidir.
+enum DoneTone { success, warning }
+
 /// Pantalla de éxito de la maqueta (`.obdone`): círculo verde con palomita,
 /// título, texto y contenido opcional; botones fijos abajo.
 class DoneView extends StatelessWidget {
-  const DoneView({super.key, required this.title, required this.message, this.extra = const [], required this.footer});
+  const DoneView({
+    super.key,
+    required this.title,
+    required this.message,
+    this.extra = const [],
+    required this.footer,
+    this.icon = 'check',
+    this.tone = DoneTone.success,
+  });
+
+  final String icon;
+  final DoneTone tone;
+
+  Color get _soft => tone == DoneTone.success ? NexoColors.okSoft : NexoColors.warnSoft;
+  Color get _ink => tone == DoneTone.success ? NexoColors.ok : NexoColors.warn;
 
   final String title;
   final String message;
@@ -40,16 +57,13 @@ class DoneView extends StatelessWidget {
                             width: 96,
                             height: 96,
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: NexoColors.okSoft.withValues(alpha: .5),
-                              shape: BoxShape.circle,
-                            ),
+                            decoration: BoxDecoration(color: _soft.withValues(alpha: .5), shape: BoxShape.circle),
                             child: Container(
                               width: 70,
                               height: 70,
-                              decoration: const BoxDecoration(color: NexoColors.okSoft, shape: BoxShape.circle),
+                              decoration: BoxDecoration(color: _soft, shape: BoxShape.circle),
                               alignment: Alignment.center,
-                              child: const NexoIcon('check', size: 36, color: NexoColors.ok, strokeWidth: 2.3),
+                              child: NexoIcon(icon, size: 36, color: _ink, strokeWidth: 2.3),
                             ),
                           ),
                         ),

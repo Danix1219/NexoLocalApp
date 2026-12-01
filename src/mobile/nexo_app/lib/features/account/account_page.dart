@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'deletion_pages.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -198,37 +199,6 @@ class _AccountPageState extends ConsumerState<AccountPage> {
   );
 
   Widget _body(SessionState s, AccountScreen a) {
-    if (s.recoveryOnly) {
-      return NexoCard(
-        child: Column(
-          children: [
-            const Text('Tu cuenta tiene una baja pendiente'),
-            const SizedBox(height: 12),
-            const Text('Puedes cancelar la baja dentro de los 30 días de gracia.'),
-            NexoButton(
-              label: 'Conservar mi cuenta',
-              onPressed: () async {
-                try {
-                  await ref.read(apiProvider).cancelDeletion();
-                  final stored = await ref.read(tokenStorageProvider).read();
-                  final fresh = stored == null ? null : await refreshTokens(stored.refreshToken);
-                  if (fresh == null) {
-                    await ref.read(sessionProvider.notifier).signOutLocal();
-                  } else {
-                    await ref.read(sessionProvider.notifier).updateTokens(fresh);
-                    refreshActivity(ref);
-                    if (mounted) context.go(Routes.home);
-                  }
-                } catch (e) {
-                  showNexoToast(apiErrorMessage(e));
-                }
-              },
-            ),
-            NexoButton(label: 'Cerrar sesión', onPressed: _logout),
-          ],
-        ),
-      );
-    }
     final push = ref.watch(pushProvider);
     final pro = s.isProviderMode;
     final mp = ref.watch(myProviderProvider).asData?.value;
@@ -736,16 +706,20 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
               _error = null;
             });
             final nav = Navigator.of(context);
+            // La API cierra todas las sesiones al registrar la baja: otra petición en curso
+            // puede cerrar esta antes de que termine. Se toman antes de esperar.
+            final api = ref.read(apiProvider);
+            final notice = ref.read(deletionNoticeProvider.notifier);
+            final session = ref.read(sessionProvider.notifier);
             try {
-              final msg = await ref
-                  .read(apiProvider)
-                  .requestDeletion(
-                    password: _pass.text,
-                    reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
-                  );
-              nav.pop();
-              await ref.read(sessionProvider.notifier).signOutLocal();
-              showNexoToast(msg);
+              await api.requestDeletion(
+                password: _pass.text,
+                reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
+              );
+              // Solo se cierra la hoja si sigue abierta: un `pop` de más cerraba la app.
+              if (mounted) nav.pop();
+              notice.show(DateTime.now().add(const Duration(days: kDeletionGraceDays)));
+              await session.signOutLocal();
             } catch (e) {
               if (mounted) {
                 setState(() {

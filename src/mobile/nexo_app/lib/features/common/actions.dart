@@ -1,3 +1,4 @@
+import '../../app/env.dart';
 import 'dart:async';
 import '../../core/network/api_exception.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,47 @@ Future<void> openChatForRequest(BuildContext context, WidgetRef ref, String requ
 
 // ------------------------------------------------------------- contactar
 
+/// Por qué no se puede ver un número, dicho a quien lo pide.
+String phoneErrorMessage(Object e, String name) {
+  final who = name.trim().isEmpty ? 'Esta persona' : name.trim();
+  return switch (e is ApiException ? e.code : null) {
+    'contact.phone_not_available' => '$who no comparte su número. Escríbele por el chat.',
+    'contact.not_allowed' => 'Todavía no puedes ver este número. Escríbele por el chat.',
+    'contact.daily_limit' => 'Llegaste al límite de números por hoy. Puedes seguir por el chat.',
+    _ => apiErrorMessage(e),
+  };
+}
+
+/// Aviso ámbar dentro del contenido (en una hoja, un *toast* quedaría detrás).
+/// Advertencia al atender en un local: ese punto no se difumina.
+const kPublicLocationWarning =
+    'La ubicación exacta de tu local se mostrará a otras personas para que puedan llegar. '
+    'No marques tu casa si no quieres que se vea.';
+
+class WarnNotice extends StatelessWidget {
+  const WarnNotice(this.message, {super.key});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: NexoColors.warnSoft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const NexoIcon('info', size: 17, color: NexoColors.warn),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: NexoText.body(13.5, color: NexoColors.warn, height: 1.4)),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// `contactSheet`: chat como vía principal; el número solo se copia.
 Future<void> showContactSheet(
   BuildContext context,
@@ -88,18 +130,38 @@ class _ContactSheet extends ConsumerStatefulWidget {
 
 class _ContactSheetState extends ConsumerState<_ContactSheet> {
   String? _phone;
+  String? _phoneNotice;
+
+  /// El número no se puede ver: no tiene sentido volver a pedirlo.
+  bool _phoneBlocked = false;
   bool _loading = false;
   bool _opening = false;
 
   Future<void> _reveal() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _phoneNotice = null;
+    });
     try {
       final r = await ref
           .read(apiProvider)
           .revealPhone(targetId: widget.p.id, targetType: 'provider', context: 'profile');
-      if (mounted) setState(() => _phone = r.displayPhone);
+      if (!mounted) return;
+      setState(() {
+        if (r.displayPhone.isEmpty) {
+          _phoneBlocked = true;
+          _phoneNotice = '${widget.p.name} no comparte su número. Escríbele por el chat.';
+        } else {
+          _phone = r.displayPhone;
+        }
+      });
     } catch (e) {
-      showNexoToast(apiErrorMessage(e));
+      if (!mounted) return;
+      setState(() {
+        _phoneBlocked =
+            e is ApiException && const ['contact.phone_not_available', 'contact.not_allowed'].contains(e.code);
+        _phoneNotice = phoneErrorMessage(e, widget.p.name);
+      });
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -170,6 +232,10 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
             ),
           ],
         ),
+        if (!widget.canCall) ...[
+          const SizedBox(height: 14),
+          WarnNotice('${p.name} no muestra su número. Escríbele por el chat.'),
+        ],
         if (widget.canCall) ...[
           const SizedBox(height: 16),
           Row(
@@ -183,40 +249,42 @@ class _ContactSheetState extends ConsumerState<_ContactSheet> {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: NexoColors.surface2, borderRadius: BorderRadius.circular(14)),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Teléfono', style: NexoText.body(12, color: NexoColors.muted)),
-                      Text(
-                        _phone ?? '••• ••• ••••',
-                        style: NexoText.display(17, weight: FontWeight.w700, letterSpacing: .5),
-                      ),
-                    ],
+          if (_phoneNotice != null) ...[WarnNotice(_phoneNotice!), const SizedBox(height: 10)],
+          if (!_phoneBlocked)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: NexoColors.surface2, borderRadius: BorderRadius.circular(14)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Teléfono', style: NexoText.body(12, color: NexoColors.muted)),
+                        Text(
+                          _phone ?? '••• ••• ••••',
+                          style: NexoText.display(17, weight: FontWeight.w700, letterSpacing: .5),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                NexoButton(
-                  label: _phone == null ? 'Ver número' : 'Copiar',
-                  icon: _phone == null ? 'phone' : 'copy',
-                  small: true,
-                  block: false,
-                  loading: _loading,
-                  variant: NexoButtonVariant.ghost,
-                  onPressed: _phone == null
-                      ? _reveal
-                      : () {
-                          Clipboard.setData(ClipboardData(text: _phone!));
-                          showNexoToast('Número copiado');
-                        },
-                ),
-              ],
+                  NexoButton(
+                    label: _phone == null ? 'Ver número' : 'Copiar',
+                    icon: _phone == null ? 'phone' : 'copy',
+                    small: true,
+                    block: false,
+                    loading: _loading,
+                    variant: NexoButtonVariant.ghost,
+                    onPressed: _phone == null
+                        ? _reveal
+                        : () {
+                            Clipboard.setData(ClipboardData(text: _phone!));
+                            showNexoToast('Número copiado');
+                          },
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ],
     );
@@ -391,11 +459,13 @@ Future<void> showWorkSheet(BuildContext context, Work w) => showNexoSheet<void>(
   ),
 );
 
-/// Enlaces de la aplicacion instalada; no se inventa un dominio web.
+/// Enlace del dominio propio: abre la app si está instalada y, si no, una página que
+/// explica cómo abrirlo. Solo perfiles y publicaciones.
 String? shareableAppLink(String path) {
   final normalized = path.startsWith('/p/') ? '/provider/${path.substring(3)}' : path;
-  if (Routes.fromDeepLink(normalized) == null) return null;
-  return 'nexolocal:/$normalized';
+  if (!normalized.startsWith('/') || Routes.fromDeepLink(normalized) == null) return null;
+  if (!Routes.webLinkSections.contains(normalized.split('/')[1])) return null;
+  return 'https://${Env.linkHost}$normalized';
 }
 
 void shareLink(String path, String what) {
@@ -443,7 +513,7 @@ Future<void> showProfileShareSheet(
         ),
         const SizedBox(height: 12),
         Text(
-          'El enlace abre Nexo Local si la app est\u00e1 instalada.',
+          'El enlace abre Nexo Local. Si no tienen la app, ver\u00e1n c\u00f3mo obtenerla.',
           style: NexoText.body(14, color: NexoColors.muted),
         ),
       ],

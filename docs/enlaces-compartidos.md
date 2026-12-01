@@ -26,3 +26,11 @@ No se necesita otro endpoint para prestadores: GET /v1/discovery/providers/{id} 
 Las notificaciones se omiten solo para la conversacion actualmente visible con app en primer plano; otras conversaciones siguen notificando. Abrirla retira su aviso. Tras confirmacion de lectura por la API se guarda el ultimo messageId por cuenta/conversacion en almacenamiento seguro, compartido entre UI y FCM. Se comprueba antes y despues de publicar para evitar carreras; UUIDv7 anteriores al marcador no vuelven a notificar. Cerrar sesion purga marcadores. Entrar en otra pantalla no marca mensajes como leidos.
 
 Evidencia: flutter analyze sin incidencias; 70 pruebas aprobadas. PNG del QR renderizado en anchos 320/390 decodificados con ZXing hacia el enlace exacto. Recorrido nativo nuevo entre telefonos pendiente.
+
+## Dominio propio (2026-11-30)
+
+Sustituye lo anterior sobre la falta de dominio: el proyecto usa `nexolocalapp.com.mx`. Se comparte `https://nexolocalapp.com.mx/provider/{id}`, `.../provider/{id}/work/{workId}` y `.../profile/{shareId}`. Los `nexolocal://` ya impresos o copiados siguen abriendo.
+
+La app acepta del dominio propio solo `provider` y `profile`; descarta parametros añadidos por redes y rechaza otros hosts, puertos, usuarios en la URL y recorridos. La web responde una pagina con «Abrir en la app» (usa `intent://` con el esquema propio, por lo que tambien sirve a versiones ya instaladas); no muestra el contenido ni envia el identificador a la analitica.
+
+Pendiente: `assetlinks.json` con la huella SHA-256 de Play Console (Integridad de la app, Firma de apps). Sin ella Android abre la pagina en lugar de la app. iOS no esta en alcance. Prueba en telefonos pendiente.

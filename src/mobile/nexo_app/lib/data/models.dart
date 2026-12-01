@@ -644,10 +644,11 @@ String formatMoney(int cents) {
 }
 
 class TimelineEvent {
-  const TimelineEvent(this.type, this.actor, this.text);
+  const TimelineEvent(this.type, this.actor, this.text, [this.at]);
   final String type;
   final String actor;
   final String text;
+  final DateTime? at;
 }
 
 class Order {
@@ -708,7 +709,11 @@ class Order {
       version: _i(j['version'], 1),
       canReview: _b(j['canReview'] ?? review?['canReview']),
       myReviewStars: j['myReviewStars'] == null ? null : _i(j['myReviewStars']),
-      timeline: _lo(j['timeline'], (t) => TimelineEvent(_sd(t['type']), _sd(t['actor']), _sd(t['text']))),
+      timeline: _lo(
+        j['timeline'],
+        (t) =>
+            TimelineEvent(_sd(t['type']), _sd(t['actor']), _sd(t['text']), DateTime.tryParse(_sd(t['at']))?.toLocal()),
+      ),
       providerId: _s(j['providerId']),
       mapExact: _sd(map?['kind']) == 'exact',
       directionsUrl: _s(map?['directionsUrl']),

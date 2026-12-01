@@ -167,7 +167,7 @@ class HttpNexoApi implements NexoApi {
     if (id == null || !RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(id)) {
       throw const ApiException(code: 'client.unexpected_response');
     }
-    return 'nexolocal://profile/$id';
+    return 'https://${Env.linkHost}/profile/$id';
   }
 
   @override
@@ -665,6 +665,11 @@ class HttpNexoApi implements NexoApi {
       }
       final transport = await factory();
       _privatePeers[conversationId] = peer;
+      // Lo ya abierto se resuelve de una vez; solo lo nuevo se descifra mensaje por mensaje.
+      final ready = await transport.openedContents(conversationId, [
+        for (final m in messages)
+          if (m.kind == 'encrypted') (id: m.id, mine: m.mine, sender: m.senderId, payload: m.encryptedPayload),
+      ]);
       final decoded = <Message>[];
       for (final message in messages) {
         if (message.kind != 'encrypted') {
@@ -680,8 +685,8 @@ class HttpNexoApi implements NexoApi {
                 (e) => e['recipient'] == transport.crypto.account && e['recipientDevice'] == transport.crypto.deviceId,
               )
               .firstOrNull;
-          Map<String, dynamic>? ownContent;
-          if (message.mine) {
+          Map<String, dynamic>? ownContent = ready[message.id];
+          if (ownContent == null && message.mine) {
             try {
               ownContent = await transport.readOwn(
                 message.id,
@@ -707,6 +712,7 @@ class HttpNexoApi implements NexoApi {
           if (message.editedAt != null && content['editOf'] != message.id) {
             throw StateError('La edicion no corresponde a este mensaje');
           }
+          transport.rememberContent(message.id, message.encryptedPayload, content);
           decoded.add(
             Message(
               editedAt: message.editedAt,

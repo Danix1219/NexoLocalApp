@@ -466,7 +466,7 @@ class ProfileQrCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Necesitas tener la app instalada.',
+                    'Si no tienen la app, verán cómo obtenerla.',
                     textAlign: TextAlign.center,
                     style: NexoText.body(12.5, color: NexoColors.muted),
                   ),

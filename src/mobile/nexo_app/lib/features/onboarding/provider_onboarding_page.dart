@@ -1,3 +1,4 @@
+import '../common/actions.dart';
 import '../../core/widgets/pick_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -196,13 +197,17 @@ class _ProviderOnboardingPageState extends ConsumerState<ProviderOnboardingPage>
 
   Future<void> _pickZone() async {
     final shop = _d.attention == 'shop';
+    final public = shop || _d.attention == 'both';
     final r = await context.push<LocationPick>(
       Routes.location,
       extra: LocationPickerArgs(
         title: shop ? '¿Dónde está tu local?' : '¿Desde dónde sales?',
         subtitle: shop
             ? 'Mueve el mapa hasta la entrada. Los clientes verán cómo llegar.'
+            : public
+            ? 'Mueve el mapa hasta la entrada de tu local y elige hasta dónde llegas.'
             : 'Mueve el punto base y elige hasta dónde llegas. Tu punto exacto no se publica.',
+        publicPoint: public,
         initial: _d.location,
         radiusKm: _d.radiusKm,
         showRadius: !shop,
@@ -440,6 +445,8 @@ class _ProviderOnboardingPageState extends ConsumerState<ProviderOnboardingPage>
                   _d.attention,
                   (v) => setState(() => _d.attention = v),
                 ),
+                // Se avisa al elegir, antes de marcar el punto.
+                if (_d.attention != 'home') const WarnNotice(kPublicLocationWarning),
               ],
             ),
           ObSection(
@@ -589,12 +596,10 @@ class _ProviderOnboardingPageState extends ConsumerState<ProviderOnboardingPage>
               onChanged: (v) => setState(() => _d.radiusKm = v),
             ),
           ],
-          OneNote(
-            icon: 'shield',
-            text: shop || _d.attention == 'both'
-                ? 'La ubicación de tu local será pública para que puedan llegar.'
-                : 'Tu punto exacto no se publica: los clientes ven una zona aproximada.',
-          ),
+          if (shop || _d.attention == 'both')
+            const WarnNotice(kPublicLocationWarning)
+          else
+            const OneNote(icon: 'shield', text: 'Tu punto exacto no se publica: los clientes ven una zona aproximada.'),
         ];
       default:
         return [

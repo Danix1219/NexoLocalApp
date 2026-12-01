@@ -9,8 +9,8 @@ import '../../../core/widgets/nexo_button.dart';
 import '../../../core/widgets/nexo_sheet.dart';
 import '../../../core/widgets/toast.dart';
 
-/// Texto de ejemplo de la maqueta (`privacySheet` / `termsSheet`), adaptado a
-/// correo. La versión final la revisa asesoría legal y vive en la landing.
+/// Aviso simplificado (identidad y domicilio, datos, fines, cómo limitar su uso y dónde está
+/// el integral). El texto completo y vigente vive en la landing: al cambiar uno, revisar el otro.
 /// Páginas legales de la landing (requisito 16/17): aviso de privacidad,
 /// términos y cómo eliminar la cuenta. La landing debe publicarlas en estas
 /// rutas; se abren en el navegador.
@@ -34,8 +34,12 @@ Future<void> showPrivacySheet(
   BuildContext context,
 ) => _legal(context, 'Aviso de privacidad', page: LegalPages.privacy, [
   (
+    'Quién es responsable',
+    'Kevin Daniel Martínez Granados, responsable de Nexo Local, con domicilio en Callejón Colonial No. 10, Santa María Magdalena, C.P. 42860, Tepeji del Río, Hidalgo. Contacto: contacto@nexolocalapp.com.mx.',
+  ),
+  (
     'Qué datos usamos',
-    'Tu correo, tu nombre, tu ubicación (zona), lo que publicas y las fotos que subes. Si ofreces servicios, también los datos de tu perfil.',
+    'Tu correo, tu nombre, tu ubicación, lo que publicas, tus pedidos, mensajes, fotos y notas de voz, y datos técnicos del teléfono. El teléfono y la foto de perfil son opcionales. Si ofreces servicios, también los datos de tu perfil. No pedimos datos sensibles.',
   ),
   (
     'Para qué los usamos',
@@ -43,7 +47,7 @@ Future<void> showPrivacySheet(
   ),
   (
     'Tu ubicación',
-    'Usamos el punto que marcas para calcular distancias. Los demás usuarios ven solo la zona aproximada, nunca el punto exacto.',
+    'Usamos el punto que marcas para calcular distancias. Si atiendes en un local (solo en local, o en local y a domicilio), la ubicación exacta de tu local se muestra a otras personas para que puedan llegar. Si atiendes solo a domicilio, se ve una zona aproximada.',
   ),
   (
     'Tu correo y tu número',
@@ -54,18 +58,21 @@ Future<void> showPrivacySheet(
     'Si activas los avisos guardamos un identificador de tu teléfono para enviarlos; se quita al desactivarlos o al cerrar sesión. Lo último que viste se guarda en tu teléfono para mostrarlo sin señal y se borra al cerrar sesión.',
   ),
   (
-    'Asistente y fotos',
-    'La sugerencia de categoría por foto se calcula en tu teléfono. El asistente de redacción recibe solo el texto que escribiste, sin teléfonos, correos ni direcciones, y no publica nada por ti.',
+    'Inteligencia artificial y fotos',
+    'La sugerencia de categoría por foto se calcula en tu teléfono. Si usas el asistente de redacción, enviamos tu texto a un servicio de inteligencia artificial después de quitar los teléfonos, correos, enlaces y domicilios que se detecten; no publica nada por ti. Si el buscador no reconoce lo que escribes, puede enviar ese texto al servicio para saber qué oficio buscas: no escribas datos personales al buscar.',
   ),
   (
     'Lo que no hacemos',
     'No cobramos comisiones, no vendemos tus datos y no compartimos tu información con terceros con fines de publicidad.',
   ),
   (
-    'Tus derechos',
-    'Puedes acceder a tus datos, corregirlos, oponerte a su uso o eliminarlos. Para eliminar tu cuenta entra a Cuenta, «Privacidad y cuenta».',
+    'Tus derechos y cómo limitar el uso',
+    'Puedes pedir acceso, rectificación, cancelación u oposición, revocar tu consentimiento o limitar el uso de tus datos escribiendo a contacto@nexolocalapp.com.mx. También puedes quitar permisos en tu teléfono o eliminar tu cuenta en Cuenta, «Privacidad y cuenta».',
   ),
-  ('Conservación', 'Al eliminar tu cuenta se borran tu perfil, publicaciones, solicitudes y datos de contacto.'),
+  (
+    'Conservación',
+    'Al pedir la eliminación tienes 30 días para arrepentirte. Después se borran tu perfil, publicaciones, solicitudes y datos de contacto; los pedidos completados y las opiniones se conservan sin tus datos de contacto.',
+  ),
 ]);
 
 Future<void> showTermsSheet(BuildContext context) => _legal(context, 'Términos de uso', page: LegalPages.terms, [
