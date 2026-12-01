@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/session_controller.dart';
 import '../features/account/account_page.dart';
+import '../features/account/deletion_pages.dart';
 import '../features/account/my_profile_page.dart';
 import '../data/models.dart' show AccountScreen, ServiceRequest;
 import '../features/account/saved_page.dart';
@@ -67,6 +68,10 @@ class Routes {
   static const proOnboarding = '/pro/new';
   static const location = '/location';
 
+  // Baja de cuenta: fuera de la barra inferior.
+  static const accountDeleted = '/account-deleted';
+  static const accountRecovery = '/account-recovery';
+
   /// Rutas del flujo de entrada (sin sesión).
   static const authPaths = {
     welcome,
@@ -115,6 +120,7 @@ class _SessionRefresh extends ChangeNotifier {
     ref.listen<SessionState>(sessionProvider, (_, __) => notifyListeners());
     ref.listen(signupFlowProvider.select((s) => s.createdName), (_, __) => notifyListeners());
     ref.listen(splashDoneProvider, (_, __) => notifyListeners());
+    ref.listen(deletionNoticeProvider, (_, __) => notifyListeners());
   }
 }
 
@@ -156,8 +162,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         return target;
       }
 
+      // La confirmación de la baja se ve aunque la sesión ya se haya cerrado.
+      if (!signedIn && ref.read(deletionNoticeProvider) != null) {
+        return loc == Routes.accountDeleted ? null : Routes.accountDeleted;
+      }
+      if (loc == Routes.accountDeleted) return signedIn ? Routes.home : Routes.welcome;
+
       if (signedIn) {
-        if (ref.read(sessionProvider).recoveryOnly && loc != Routes.account) return Routes.account;
+        final recovery = ref.read(sessionProvider).recoveryOnly;
+        if (recovery) return loc == Routes.accountRecovery ? null : Routes.accountRecovery;
+        if (loc == Routes.accountRecovery) return Routes.home;
         // The successful account remains visible until the user continues.
         if (ref.read(signupFlowProvider).createdName != null && loc != Routes.registerDone) return Routes.registerDone;
         if (Routes.authPaths.contains(loc)) return Routes.home;
@@ -210,6 +224,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.registerAccount, builder: (_, __) => const RegisterAccountPage()),
       GoRoute(path: Routes.registerDone, builder: (_, __) => const RegisterDonePage()),
+      GoRoute(path: Routes.accountDeleted, builder: (_, __) => const DeletionScheduledPage()),
+      GoRoute(path: Routes.accountRecovery, builder: (_, __) => const AccountRecoveryPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellPage(shell: shell),
         branches: [

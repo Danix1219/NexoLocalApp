@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
+import '../../../core/auth/auth_tokens.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/validation.dart';
@@ -60,7 +61,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       final tokens = await ref.read(authRepositoryProvider).login(_email.text, _pass.text);
       TextInput.finishAutofillContext();
       await ref.read(sessionProvider.notifier).signIn(tokens);
-      showNexoToast('Bienvenido');
+      // Con una baja pendiente, la pantalla de recuperación explica la situación.
+      if (!TokenClaims.decode(tokens.accessToken).recoveryOnly) showNexoToast('Bienvenido');
       // El router redirige a /home al cambiar la sesión.
     } on ApiException catch (e) {
       if (!mounted) return;

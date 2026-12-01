@@ -133,7 +133,10 @@ class VisualSession extends SessionController {
 class DeletingSession extends VisualSession {
   static int signOuts = 0;
   @override
-  Future<void> signOutLocal() async => signOuts++;
+  Future<void> signOutLocal() async {
+    signOuts++;
+    state = const SessionState.signedOut();
+  }
 }
 
 class RecoverySession extends VisualSession {
@@ -2414,6 +2417,37 @@ void main() {
     await tester.pumpAndSettle();
     expect((adapter.last('POST', '/v1/identity/me/deletion').body as Map)['password'], 'NoEsUnSecreto1');
     expect(DeletingSession.signOuts, 1);
+    // La app no se cierra: confirma la solicitud y explica cómo arrepentirse.
+    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
+    expect(find.textContaining('Conservar mi cuenta'), findsOneWidget);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recibimos tu solicitud'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('si la sesión se cierra a media baja, la app sigue abierta y confirma', (tester) async {
+    DeletingSession.signOuts = 0;
+    final adapter = await openAccount(tester, DeletingSession.new);
+    // Como en el teléfono: la API revoca las sesiones y otra petición recibe 401
+    // antes de que llegue la respuesta de la baja.
+    adapter.onRaw('POST', '/v1/identity/me/deletion', (_) {
+      final scope = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
+      unawaited(scope.read(sessionProvider.notifier).signOutLocal());
+      return jsonBody({'status': 'pendingDeletion', 'daysRemaining': 30}, status: 202);
+    });
+    await tester.scrollUntilVisible(find.text('Eliminar mi cuenta'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar mi cuenta'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'NoEsUnSecreto1');
+    final confirm = find.byWidgetPredicate((w) => w is NexoButton && w.label == 'Eliminar mi cuenta');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -2421,9 +2455,11 @@ void main() {
 
   testWidgets('con la baja pendiente solo se puede conservar la cuenta o salir', (tester) async {
     final adapter = await openAccount(tester, RecoverySession.new);
-    expect(find.text('Tu cuenta tiene una baja pendiente'), findsOneWidget);
-    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Tu cuenta está por eliminarse'), findsOneWidget);
+    expect(find.text('Seguir con la eliminación y salir'), findsOneWidget);
     expect(find.text('Eliminar mi cuenta'), findsNothing);
+    // Pantalla propia: sin barra inferior ni accesos a otras secciones.
+    expect(find.text('Mensajes'), findsNothing);
     await tester.tap(find.text('Conservar mi cuenta'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
