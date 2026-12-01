@@ -1433,6 +1433,20 @@ void main() {
     await tester.tap(find.textContaining('Agregar fotos'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Por la foto parece'), findsOneWidget);
+
+    // "Usar" elige el servicio y el asistente ya redacta sin texto escrito, con servicio y urgencia.
+    adapter.on('POST', '/v1/assist/draft', {
+      'draft': {'text': 'Busco plomero para revisar una fuga esta semana.'},
+      'modelVersion': 'gpt-4.1-mini',
+    });
+    await tester.tap(find.text('Usar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Ayúdame a redactar'));
+    await tester.tap(find.text('Ayúdame a redactar'));
+    await tester.pumpAndSettle();
+    final sent = adapter.last('POST', '/v1/assist/draft').body as Map;
+    expect(sent['userText'], 'Necesito Plomería. Lo necesito esta semana.');
+    expect(find.text('Busco plomero para revisar una fuga esta semana.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

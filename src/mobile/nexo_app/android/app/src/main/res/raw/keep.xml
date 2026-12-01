@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El ícono de avisos solo se nombra desde Dart; sin esto el shrink de release lo borra,
+     flutter_local_notifications falla al iniciar y la app oculta los avisos push. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_chat_notification" />
