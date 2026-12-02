@@ -195,10 +195,10 @@ class HttpNexoApi implements NexoApi {
   }
 
   @override
-  Future<String> requestDeletion({required String password, String? reason}) async {
+  Future<DeletionOutcome> requestDeletion({required String password, String? reason}) async {
     final j = await _send('POST', '/v1/identity/me/deletion', body: {'password': password, 'reason': reason});
-    final d = j['daysRemaining'];
-    return d == null ? 'Tu cuenta se eliminará en 30 días.' : 'Tu cuenta se eliminará en $d días.';
+    // La baja es inmediata: `deleted` = ya se borró todo; `pendingDeletion` = el servidor la está terminando.
+    return DeletionOutcome(completed: j['status']?.toString() == 'deleted');
   }
 
   @override

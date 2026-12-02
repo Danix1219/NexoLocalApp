@@ -87,7 +87,7 @@ abstract class NexoApi {
 
   /// Devuelve tokens nuevos cuando el backend los emite (claim `mode`).
   Future<AuthTokens?> switchMode(String mode);
-  Future<String> requestDeletion({required String password, String? reason});
+  Future<DeletionOutcome> requestDeletion({required String password, String? reason});
   Future<void> cancelDeletion();
   Future<String> addPhone(String phone);
   Future<void> confirmPhone(String code);
@@ -372,7 +372,7 @@ class HybridNexoApi implements NexoApi {
   @override
   Future<AuthTokens?> switchMode(String mode) => _run(ApiGroup.cuenta, 'switchMode', (a) => a.switchMode(mode));
   @override
-  Future<String> requestDeletion({required String password, String? reason}) =>
+  Future<DeletionOutcome> requestDeletion({required String password, String? reason}) =>
       _run(ApiGroup.cuenta, 'requestDeletion', (a) => a.requestDeletion(password: password, reason: reason));
   @override
   Future<void> cancelDeletion() => _run(ApiGroup.cuenta, 'cancelDeletion', (a) => a.cancelDeletion());

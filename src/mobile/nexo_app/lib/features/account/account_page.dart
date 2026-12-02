@@ -661,7 +661,7 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
         const SheetHeader(
           'Eliminar mi cuenta',
           subtitle:
-              'Tu perfil y publicaciones dejarán de verse. Tienes 30 días para cancelar la baja; después se borra de forma permanente.',
+              'Se eliminan al instante y para siempre tu perfil, tus publicaciones, tus solicitudes, tus mensajes y tus datos de contacto. No hay plazo para arrepentirte.',
         ),
         if (Env.landingPage(LegalPages.deleteAccount) != null)
           Align(
@@ -677,8 +677,8 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
         const OneNote(
           icon: 'info',
           text:
-              'Al confirmar, tus solicitudes abiertas se cierran y tus pedidos pendientes se cancelan. '
-              'Eso no se recupera aunque canceles la baja.',
+              'Al confirmar, tus solicitudes abiertas se cierran y tus pedidos, incluso los aceptados, se cancelan y se avisa a la otra persona. '
+              'Se conservan, sin tus datos, los pedidos terminados y las opiniones. Esto no se puede deshacer.',
         ),
         const SizedBox(height: 12),
         NexoPasswordField(label: 'Tu contraseña', controller: _pass, textInputAction: TextInputAction.next),
@@ -712,13 +712,13 @@ class _DeleteSheetState extends ConsumerState<_DeleteSheet> {
             final notice = ref.read(deletionNoticeProvider.notifier);
             final session = ref.read(sessionProvider.notifier);
             try {
-              await api.requestDeletion(
+              final outcome = await api.requestDeletion(
                 password: _pass.text,
                 reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
               );
               // Solo se cierra la hoja si sigue abierta: un `pop` de más cerraba la app.
               if (mounted) nav.pop();
-              notice.show(DateTime.now().add(const Duration(days: kDeletionGraceDays)));
+              notice.show(completed: outcome.completed);
               await session.signOutLocal();
             } catch (e) {
               if (mounted) {

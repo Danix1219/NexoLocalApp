@@ -249,7 +249,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: Routes.registerAccount, builder: (_, __) => const RegisterAccountPage()),
       GoRoute(path: Routes.registerDone, builder: (_, __) => const RegisterDonePage()),
-      GoRoute(path: Routes.accountDeleted, builder: (_, __) => const DeletionScheduledPage()),
+      GoRoute(path: Routes.accountDeleted, builder: (_, __) => const AccountDeletedPage()),
       GoRoute(path: Routes.accountRecovery, builder: (_, __) => const AccountRecoveryPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => ShellPage(shell: shell),

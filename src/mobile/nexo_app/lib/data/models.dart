@@ -997,6 +997,13 @@ class AccountScreen {
     this.email = '',
     this.emailVerified = false,
     this.photoUrl,
+/// Resultado de pedir la baja. La baja es inmediata: [completed] es verdadero cuando la API ya borró la
+/// cuenta; falso si falta terminar (la cuenta ya no se puede usar y el servidor lo termina en segundos).
+class DeletionOutcome {
+  const DeletionOutcome({required this.completed});
+  final bool completed;
+}
+
     this.phone,
     this.phoneVerified = false,
     this.status = 'active',
