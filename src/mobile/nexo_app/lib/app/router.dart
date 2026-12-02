@@ -8,6 +8,7 @@ import '../core/auth/session_controller.dart';
 import 'env.dart';
 import '../features/account/account_page.dart';
 import '../features/account/deletion_pages.dart';
+import 'route_not_found_page.dart';
 import '../features/account/my_profile_page.dart';
 import '../data/models.dart' show AccountScreen, ServiceRequest;
 import '../features/account/saved_page.dart';
@@ -159,6 +160,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootKey,
     initialLocation: Routes.splash,
+    // Una dirección sin pantalla muestra una explicación, no el error técnico de la biblioteca de rutas.
+    errorBuilder: (context, state) => const RouteNotFoundPage(),
     refreshListenable: refresh,
     redirect: (context, state) {
       final status = ref.read(sessionProvider).status;
@@ -185,6 +188,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         final target = pendingLink;
         pendingLink = null;
         return target;
+      }
+
+      // Rutas a las que les falta el identificador (p. ej. «/provider» cuando faltó el id): no hay a dónde
+      // llevar, se vuelve a Inicio en lugar de mostrar un error.
+      if (_withoutId.contains(state.uri.path.replaceAll(RegExp(r'/+$'), ''))) {
+        return signedIn || guest ? Routes.home : Routes.welcome;
       }
 
       // La confirmación de la baja se ve aunque la sesión ya se haya cerrado.
@@ -363,6 +372,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Rutas que necesitan un identificador y que, sin él, no llevan a ninguna parte.
+const _withoutId = {'/provider', '/profile', '/orders', '/chat', '/requests'};
 
 /// Para pruebas o depuración.
 @visibleForTesting

@@ -6,6 +6,7 @@ export 'content_skeleton.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme/tokens.dart';
 import '../../app/theme/typography.dart';
@@ -173,8 +174,10 @@ class NexoAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = icon != null
-        ? NexoIcon(icon!, size: size * .42, color: NexoColors.brand)
+    // Sin nombre no hay iniciales: se dibuja una persona en lugar de un «?».
+    final symbol = icon ?? (name.trim().isEmpty ? 'user' : null);
+    final fallback = symbol != null
+        ? NexoIcon(symbol, size: size * .42, color: NexoColors.brand)
         : Text(initialsOf(name), style: NexoText.display(size * .36, color: NexoColors.brand, letterSpacing: 0));
     return Container(
       width: size,
@@ -290,6 +293,17 @@ class ScreenTitleBar extends StatelessWidget {
   }
 }
 
+/// Atrás. Si no hay pantalla anterior (se llegó desde un enlace), vuelve a Inicio en lugar de quedarse
+/// sin salida.
+void goBackOrHome(BuildContext context) {
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.pop();
+    return;
+  }
+  GoRouter.maybeOf(context)?.go('/home');
+}
+
 /// Barra de subpantalla con volver (`.subbar`).
 class SubBar extends StatelessWidget {
   const SubBar(this.title, {super.key, this.onBack, this.actions = const []});
@@ -308,7 +322,7 @@ class SubBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          NexoIconButton(icon: 'back', label: 'Volver', onTap: onBack ?? () => Navigator.of(context).maybePop()),
+          NexoIconButton(icon: 'back', label: 'Volver', onTap: onBack ?? () => goBackOrHome(context)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

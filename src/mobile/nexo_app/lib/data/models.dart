@@ -6,6 +6,11 @@ typedef Json = Map<String, dynamic>;
 
 String? _s(Object? v) => v?.toString();
 String _sd(Object? v, [String d = '']) => v?.toString() ?? d;
+String? _nonBlank(Object? v) {
+  final s = v?.toString().trim();
+  return s == null || s.isEmpty ? null : s;
+}
+
 int _i(Object? v, [int d = 0]) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
 double? _dn(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
 bool _b(Object? v) => v == true || v == 'true';
@@ -112,7 +117,8 @@ class ProviderMini {
   });
   factory ProviderMini.fromJson(Json j) => ProviderMini(
     id: _sd(j['providerId'] ?? j['id']),
-    name: _sd(j['name'] ?? j['displayName']),
+    // Sin nombre no se deja el hueco: una cuenta eliminada llega como «Usuario eliminado» y un dato ausente como esto.
+    name: _nonBlank(j['name'] ?? j['displayName']) ?? 'Prestador de Nexo Local',
     photoUrl: _s(j['photoUrl']),
     kind: _sd(j['kind'], 'trade'),
     emailVerified: _b(j['emailVerified']) || j['emailVerifiedAt'] != null || _ls(j['badges']).contains('emailVerified'),
@@ -991,12 +997,6 @@ class NotificationItem {
   final String ago;
 }
 
-class AccountScreen {
-  const AccountScreen({
-    required this.name,
-    this.email = '',
-    this.emailVerified = false,
-    this.photoUrl,
 /// Resultado de pedir la baja. La baja es inmediata: [completed] es verdadero cuando la API ya borró la
 /// cuenta; falso si falta terminar (la cuenta ya no se puede usar y el servidor lo termina en segundos).
 class DeletionOutcome {
@@ -1004,6 +1004,12 @@ class DeletionOutcome {
   final bool completed;
 }
 
+class AccountScreen {
+  const AccountScreen({
+    required this.name,
+    this.email = '',
+    this.emailVerified = false,
+    this.photoUrl,
     this.phone,
     this.phoneVerified = false,
     this.status = 'active',
