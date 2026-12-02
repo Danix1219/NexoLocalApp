@@ -1,7 +1,7 @@
 name: nexo_app
 description: Nexo Local — app móvil (maqueta V1.00.002 completa).
 publish_to: "none"
-version: 0.6.0+600
+version: 0.7.0+700
 
 environment:
   sdk: ^3.10.0
