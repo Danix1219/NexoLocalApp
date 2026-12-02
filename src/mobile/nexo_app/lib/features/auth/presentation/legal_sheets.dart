@@ -71,7 +71,7 @@ Future<void> showPrivacySheet(
   ),
   (
     'Conservación',
-    'Al pedir la eliminación tienes 30 días para arrepentirte. Después se borran tu perfil, publicaciones, solicitudes y datos de contacto; los pedidos completados y las opiniones se conservan sin tus datos de contacto.',
+    'Al confirmar la eliminación se borran al instante tu perfil, publicaciones, solicitudes, mensajes y datos de contacto; no hay plazo para arrepentirte. Los pedidos completados y las opiniones se conservan sin tus datos.',
   ),
 ]);
 

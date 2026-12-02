@@ -185,14 +185,14 @@ class _WorkCardState extends ConsumerState<WorkCard> {
             child: Row(
               children: [
                 InkWell(
-                  onTap: () => context.push(Routes.provider(p.id)),
+                  onTap: p.id.isEmpty ? null : () => context.push(Routes.provider(p.id)),
                   customBorder: const CircleBorder(),
                   child: NexoAvatar(name: p.name, url: p.photoUrl),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
-                    onTap: () => context.push(Routes.provider(p.id)),
+                    onTap: p.id.isEmpty ? null : () => context.push(Routes.provider(p.id)),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

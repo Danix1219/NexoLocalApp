@@ -342,3 +342,8 @@ A evitar: mantener dos copias publicadas de los avisos legales.
 ## 2026-12-01 · Análisis estático móvil en el pipeline
 Estado: en rama (NEX-86), sin integrar. `mobsfscan` sobre `android/app/src/main`; exclusiones con motivo en `tools/ci/mobsfscan.yml`.
 A evitar: agregar un trabajo al generador sin incluirlo en `sec_tools` (quedaría fuera de `CI · todo verde`).
+
+## 2026-12-02 · Baja inmediata y enlaces compartidos sin errores
+Estado: implementado en local (spec 062), sin integrar. La baja es inmediata (la API responde `deleted`); la recuperacion queda solo para bajas anteriores. La publicacion compartida carga a su prestador y el perfil compartido usa el diseno de los perfiles.
+Verificacion: 189 pruebas unitarias, 119 de integracion y 70 de seguridad; analisis y formato sin observaciones.
+A evitar: prometer un plazo de 30 dias en cualquier texto nuevo; dibujar «?» o dejar huecos con datos nulos; asumir que la API entrega el prestador dentro de cada trabajo; mostrar el error tecnico de la biblioteca de rutas.

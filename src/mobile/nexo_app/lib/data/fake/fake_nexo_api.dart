@@ -692,11 +692,11 @@ class FakeNexoApi implements NexoApi {
   }
 
   @override
-  Future<String> requestDeletion({required String password, String? reason}) async {
+  Future<DeletionOutcome> requestDeletion({required String password, String? reason}) async {
     await _lag();
     if (password.length < 8) throw const ApiException(code: 'auth.invalid_credentials', status: 401);
-    _pendingDeletion = true;
-    return 'Tu cuenta se eliminará en 30 días. Si entras antes, puedes cancelarlo.';
+    // Baja inmediata: no queda una baja pendiente que se pueda cancelar.
+    return const DeletionOutcome(completed: true);
   }
 
   @override

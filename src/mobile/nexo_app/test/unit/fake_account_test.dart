@@ -55,11 +55,10 @@ void main() {
     expect((await s.api.accountScreen()).phoneVerified, isTrue);
   });
 
-  test('eliminación con contraseña y cancelación', () async {
+  test('eliminación con contraseña: es inmediata y no deja una baja que cancelar', () async {
     await expectLater(s.api.requestDeletion(password: 'x'), throwsA(isA<ApiException>()));
-    await s.api.requestDeletion(password: 'Nexo2026ok');
-    expect((await s.api.accountScreen()).pendingDeletion, isTrue);
-    await s.api.cancelDeletion();
+    final outcome = await s.api.requestDeletion(password: 'Nexo2026ok');
+    expect(outcome.completed, isTrue);
     expect((await s.api.accountScreen()).pendingDeletion, isFalse);
   });
 

@@ -15,21 +15,22 @@ import '../auth/presentation/done_view.dart';
 import '../auth/presentation/legal_sheets.dart';
 import '../push/push_controller.dart';
 
-/// Días que la API concede para cancelar la baja.
+/// Días de plazo de las bajas que se pidieron antes de que la baja fuera inmediata. Solo las usa la
+/// pantalla de recuperación de esas cuentas.
 const kDeletionGraceDays = 30;
 
-/// Baja recién registrada: mientras exista, el router muestra la confirmación
-/// aunque la sesión ya se haya cerrado.
+/// Baja recién hecha: mientras exista, el router muestra la confirmación aunque la sesión ya se
+/// haya cerrado. [completed] es falso si la API todavía está terminando de borrar.
 class DeletionNotice {
-  const DeletionNotice(this.effectiveAt);
-  final DateTime effectiveAt;
+  const DeletionNotice({this.completed = true});
+  final bool completed;
 }
 
 class DeletionNoticeController extends Notifier<DeletionNotice?> {
   @override
   DeletionNotice? build() => null;
 
-  void show(DateTime effectiveAt) => state = DeletionNotice(effectiveAt);
+  void show({bool completed = true}) => state = DeletionNotice(completed: completed);
   void clear() => state = null;
 }
 
@@ -57,9 +58,10 @@ String longDate(DateTime date) {
   return '${d.day} de ${_months[d.month - 1]} de ${d.year}';
 }
 
-/// Confirmación de la solicitud de eliminación. La sesión ya está cerrada.
-class DeletionScheduledPage extends ConsumerWidget {
-  const DeletionScheduledPage({super.key});
+/// Confirmación de que la cuenta se eliminó. La baja es inmediata y no se puede deshacer; la sesión
+/// ya está cerrada.
+class AccountDeletedPage extends ConsumerWidget {
+  const AccountDeletedPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,16 +77,19 @@ class DeletionScheduledPage extends ConsumerWidget {
         if (!didPop) close();
       },
       child: DoneView(
-        title: 'Recibimos tu solicitud',
-        message: notice == null
-            ? 'Tu cuenta quedó programada para eliminarse.'
-            : 'Tu cuenta se eliminará el ${longDate(notice.effectiveAt)}. Cerramos tu sesión para protegerla.',
+        title: 'Tu cuenta se eliminó',
+        message: notice != null && !notice.completed
+            ? 'Tu cuenta ya no se puede usar. Estamos terminando de borrar tu información y en unos minutos no quedará nada.'
+            : 'Eliminamos tu perfil, tus publicaciones, tus solicitudes, tus mensajes y tus datos de contacto. No se puede deshacer.',
         extra: const [
           CheckList(
             items: [
-              (true, 'Tu perfil y tus publicaciones dejarán de verse.'),
-              (true, 'Tus solicitudes abiertas se cierran y tus pedidos pendientes se cancelan.'),
-              (false, '¿Cambiaste de opinión? Antes de esa fecha, inicia sesión y elige «Conservar mi cuenta».'),
+              (true, 'Tu perfil y tus publicaciones ya no se ven.'),
+              (true, 'Tus solicitudes y pedidos abiertos se cancelaron y se avisó a la otra persona.'),
+              (
+                false,
+                'Para no alterar el historial de otras personas se conservan los pedidos terminados y las opiniones, sin tus datos.',
+              ),
             ],
           ),
         ],
