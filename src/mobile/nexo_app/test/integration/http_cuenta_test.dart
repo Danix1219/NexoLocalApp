@@ -119,10 +119,20 @@ void main() {
     expect(a.calls.last.body['refresh_token'], 'refresh-actual');
   });
 
-  test('eliminación: POST y DELETE /v1/identity/me/deletion', () async {
-    a.on('POST', '/v1/identity/me/deletion', {'pendingDeletion': true, 'daysRemaining': 30});
+  test('eliminación inmediata: la respuesta distingue «ya se borró» de «lo está terminando el servidor»', () async {
+    a.on('POST', '/v1/identity/me/deletion', {'status': 'deleted', 'daysRemaining': 0, 'canCancel': false});
+    expect((await api.requestDeletion(password: testPasswordForFixture(), reason: 'prueba')).completed, isTrue);
+
+    a.on('POST', '/v1/identity/me/deletion', {
+      'status': 'pendingDeletion',
+      'daysRemaining': 0,
+      'canCancel': false,
+    }, status: 202);
+    expect((await api.requestDeletion(password: testPasswordForFixture())).completed, isFalse);
+  });
+
+  test('eliminación de una baja anterior: DELETE /v1/identity/me/deletion cancela', () async {
     a.on('DELETE', '/v1/identity/me/deletion', null, status: 204);
-    expect(await api.requestDeletion(password: testPasswordForFixture(), reason: 'prueba'), contains('30'));
     await api.cancelDeletion();
     expect(a.calls.map((c) => '${c.method} ${c.path}'), contains('DELETE /v1/identity/me/deletion'));
   });

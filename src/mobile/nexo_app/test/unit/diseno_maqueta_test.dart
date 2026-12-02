@@ -47,7 +47,9 @@ import 'package:nexo_app/core/local/sync_controller.dart';
 import 'package:nexo_app/features/push/push_controller.dart';
 import 'package:nexo_app/features/provider/edit_sheets.dart';
 import 'package:nexo_app/data/http_nexo_api.dart';
+import '../support/fixtures.dart';
 import '../support/mock_adapter.dart';
+import 'package:nexo_app/core/widgets/nexo_icon.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:nexo_app/features/intelligence/category_suggester.dart';
 import 'package:nexo_app/features/intelligence/ml_kit_suggester.dart';
@@ -2428,11 +2430,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  Future<MockAdapter> openAccount(WidgetTester tester, SessionController Function() session) async {
+  /// Al volver a Inicio la pantalla de prueba desborda por la fuente del entorno de pruebas; eso se tolera.
+  /// Cualquier otro error (por ejemplo, de rutas) hace fallar la prueba.
+  void expectNoRouteErrors(WidgetTester tester) {
+    Object? error;
+    while ((error = tester.takeException()) != null) {
+      expect(error.toString(), contains('overflowed'), reason: 'Solo se tolera el desborde del Inicio de prueba');
+    }
+  }
+
+  Future<MockAdapter> openAccount(
+    WidgetTester tester,
+    SessionController Function() session, {
+    String? route,
+    void Function(MockAdapter adapter)? setup,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final adapter = MockAdapter();
-    adapter.on('POST', '/v1/identity/me/deletion', {'status': 'pendingDeletion', 'daysRemaining': 30}, status: 202);
+    setup?.call(adapter);
+    adapter.on('POST', '/v1/identity/me/deletion', {'status': 'deleted', 'daysRemaining': 0, 'canCancel': false});
     adapter.on('DELETE', '/v1/identity/me/deletion', {'status': 'active'});
     final container = ProviderContainer(
       overrides: [
@@ -2450,7 +2467,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final router = container.read(routerProvider)..go(Routes.account);
+    final router = container.read(routerProvider)..go(route ?? Routes.account);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -2468,7 +2485,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eliminar mi cuenta'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Eso no se recupera aunque canceles la baja.'), findsOneWidget);
+    // La baja es inmediata: lo dice sin prometer un plazo ni una forma de cancelarla.
+    expect(find.textContaining('No hay plazo para arrepentirte.'), findsOneWidget);
+    expect(find.textContaining('Esto no se puede deshacer.'), findsOneWidget);
+    expect(find.textContaining('30 días'), findsNothing);
 
     final confirm = find.byWidgetPredicate((w) => w is NexoButton && w.label == 'Eliminar mi cuenta');
     await tester.ensureVisible(confirm);
@@ -2484,12 +2504,15 @@ void main() {
     await tester.pumpAndSettle();
     expect((adapter.last('POST', '/v1/identity/me/deletion').body as Map)['password'], 'NoEsUnSecreto1');
     expect(DeletingSession.signOuts, 1);
-    // La app no se cierra: confirma la solicitud y explica cómo arrepentirse.
-    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
-    expect(find.textContaining('Conservar mi cuenta'), findsOneWidget);
+    // La app no se cierra: confirma que la cuenta se eliminó, sin plazos ni opción de recuperarla.
+    expect(find.text('Tu cuenta se eliminó'), findsOneWidget);
+    expect(find.textContaining('No se puede deshacer.'), findsOneWidget);
+    expect(find.textContaining('Conservar mi cuenta'), findsNothing);
+    expect(find.textContaining('30 días'), findsNothing);
+    expect(find.textContaining('cambiaste de opinión'), findsNothing);
     await tester.tap(find.text('Entendido'));
     await tester.pumpAndSettle();
-    expect(find.text('Recibimos tu solicitud'), findsNothing);
+    expect(find.text('Tu cuenta se eliminó'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
@@ -2503,7 +2526,7 @@ void main() {
     adapter.onRaw('POST', '/v1/identity/me/deletion', (_) {
       final scope = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
       unawaited(scope.read(sessionProvider.notifier).signOutLocal());
-      return jsonBody({'status': 'pendingDeletion', 'daysRemaining': 30}, status: 202);
+      return jsonBody({'status': 'pendingDeletion', 'daysRemaining': 0, 'canCancel': false}, status: 202);
     });
     await tester.scrollUntilVisible(find.text('Eliminar mi cuenta'), 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -2514,10 +2537,121 @@ void main() {
     await tester.ensureVisible(confirm);
     await tester.tap(confirm);
     await tester.pumpAndSettle();
-    expect(find.text('Recibimos tu solicitud'), findsOneWidget);
+    expect(find.text('Tu cuenta se eliminó'), findsOneWidget);
+    // El servidor todavía la estaba terminando: se dice, sin afirmar que ya no queda nada.
+    expect(find.textContaining('Estamos terminando de borrar tu información'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('una dirección sin pantalla explica qué pasó y vuelve a Inicio sin errores técnicos', (tester) async {
+    await openAccount(tester, VisualSession.new, route: '/esta-pagina-no-existe');
+    expect(find.text('No encontramos esa página'), findsOneWidget);
+    expect(find.textContaining('GoException'), findsNothing);
+    expect(find.textContaining('no routes for location'), findsNothing);
+    await tester.tap(find.text('Ir al inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('No encontramos esa página'), findsNothing);
+    expectNoRouteErrors(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('/provider sin identificador no abre una pantalla de error: lleva a Inicio', (tester) async {
+    await openAccount(tester, VisualSession.new, route: '/provider');
+    expect(find.text('No encontramos esa página'), findsNothing);
+    expect(find.textContaining('no routes for location'), findsNothing);
+    expectNoRouteErrors(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('una publicación compartida muestra a su autor y su nombre lleva a su perfil principal', (tester) async {
+    // La API entrega los trabajos sin los datos del prestador: la pantalla los pide aparte.
+    final work = {...Fx.work()}..remove('provider');
+    await openAccount(
+      tester,
+      VisualSession.new,
+      route: '/provider/prv_1/work/wrk_1',
+      setup: (a) {
+        a.on('GET', '/v1/discovery/providers/prv_1/works', Fx.page([work]));
+        a.on('GET', '/v1/discovery/providers/prv_1', Fx.provider());
+      },
+    );
+    expect(find.text('Publicación'), findsOneWidget);
+    expect(find.text('Hernández Plomería'), findsWidgets);
+    expect(find.text('?'), findsNothing);
+    // Se puede seguir navegando desde la misma pantalla.
+    expect(find.text('Mensajes'), findsWidgets);
+
+    await tester.tap(find.text('Hernández Plomería').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no routes for location'), findsNothing);
+    expect(find.text('No encontramos esa página'), findsNothing);
+    expect(find.text('Información'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('una publicación compartida cuyo autor ya no existe lo explica y deja salir', (tester) async {
+    await openAccount(
+      tester,
+      VisualSession.new,
+      route: '/provider/prv_1/work/wrk_1',
+      setup: (a) {
+        a.on('GET', '/v1/discovery/providers/prv_1/works', null, status: 404);
+        a.on('GET', '/v1/discovery/providers/prv_1', null, status: 404);
+      },
+    );
+    expect(find.text('Esta publicación ya no está disponible'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    await tester.tap(find.text('Ir al inicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esta publicación ya no está disponible'), findsNothing);
+    expectNoRouteErrors(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('un perfil compartido sin nombre usa un nombre de reserva y no dibuja un «?»', (tester) async {
+    await openAccount(
+      tester,
+      VisualSession.new,
+      route: '/profile/abc',
+      setup: (a) => a.on('GET', '/v1/identity/profiles/abc', {'name': '', 'photoUrl': null}),
+    );
+    expect(find.text('Persona de Nexo Local'), findsOneWidget);
+    expect(find.text('Solicitante de Nexo Local'), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+    expect(find.text('Cuenta'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('un prestador sin nombre no deja un hueco', () {
+    expect(ProviderMini.fromJson(const {}).name, 'Prestador de Nexo Local');
+    expect(ProviderMini.fromJson(const {'name': '   '}).name, 'Prestador de Nexo Local');
+    expect(ProviderMini.fromJson(const {'name': 'Usuario eliminado'}).name, 'Usuario eliminado');
+    expect(ProviderMini.fromJson(const {'providerId': 'prv_1', 'name': 'Taller'}).id, 'prv_1');
+  });
+
+  testWidgets('un avatar sin nombre dibuja una persona en lugar de un «?»', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: NexoAvatar(name: '')),
+      ),
+    );
+    expect(find.text('?'), findsNothing);
+    expect(find.byType(NexoIcon), findsOneWidget);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: NexoAvatar(name: 'Ana López')),
+      ),
+    );
+    expect(find.text('AL'), findsOneWidget);
   });
 
   testWidgets('con la baja pendiente solo se puede conservar la cuenta o salir', (tester) async {
